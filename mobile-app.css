@@ -1,0 +1,262 @@
+/* 歷史研習室 Mobile App & PWA Enhancements */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: rgba(22, 116, 102, 0.12);
+  overscroll-behavior-y: none;
+}
+
+button, a, summary, select, input[type="checkbox"] {
+  touch-action: manipulation;
+}
+
+#classGate {
+  padding-top: calc(28px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(20px + env(safe-area-inset-left, 0px));
+  padding-right: calc(20px + env(safe-area-inset-right, 0px));
+}
+
+/* Prevent iOS Safari zoom on input focus */
+@media (max-width: 760px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+
+  .sidebar {
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    padding-right: calc(16px + env(safe-area-inset-right, 0px));
+    padding-bottom: 12px;
+    gap: 10px;
+  }
+
+  .sidebar .nav {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+  }
+  .sidebar .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .main {
+    padding-left: calc(15px + env(safe-area-inset-left, 0px));
+    padding-right: calc(15px + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .toast {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    z-index: 95;
+  }
+}
+
+/* Desktop / Tablet safe-area support (e.g. iPad standalone mode) */
+@media (min-width: 761px) {
+  .sidebar {
+    padding-top: calc(26px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(18px + env(safe-area-inset-left, 0px));
+  }
+}
+
+/* Install App Pill in Classbar / Sidebar */
+.pwa-install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #e5f2ec !important;
+  color: #0e5a4d !important;
+  border: 1px solid #9ec8ba !important;
+  font-size: 12px !important;
+  font-weight: 650;
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+}
+.pwa-install-btn:hover {
+  background: #d2eae0 !important;
+}
+
+/* Mobile Bottom Tab Bar */
+.mobile-tabbar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  body:not(.class-locked) .mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid #d5dfdc;
+    box-shadow: 0 -4px 18px rgba(16, 45, 58, 0.08);
+    padding: 5px calc(6px + env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
+  }
+
+  .mobile-tabbar button {
+    border: 0;
+    background: transparent;
+    color: #566a73;
+    border-radius: 10px;
+    padding: 5px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .mobile-tabbar button svg {
+    width: 21px;
+    height: 21px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .mobile-tabbar button.active {
+    color: #11695b;
+    background: #e8f4ef;
+  }
+}
+
+/* Mobile Bottom Sheet Drawer (All 12 Modules + PWA Install) */
+.mobile-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 45, 58, 0.48);
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mobile-sheet {
+  width: min(100%, 560px);
+  max-height: 84vh;
+  overflow-y: auto;
+  background: #f7f8f5;
+  border-radius: 20px 20px 0 0;
+  padding: 16px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -14px 40px rgba(16, 45, 58, 0.22);
+}
+
+.mobile-sheet-handle {
+  width: 42px;
+  height: 4px;
+  border-radius: 99px;
+  background: #c5d1cd;
+  margin: 0 auto 12px;
+}
+
+.mobile-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.mobile-sheet-head h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #102d3a;
+}
+
+.mobile-sheet-close {
+  padding: 5px 11px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.mobile-sheet-group {
+  font-size: 12px;
+  font-weight: 700;
+  color: #5b6d78;
+  letter-spacing: 1px;
+  margin: 14px 0 8px;
+}
+
+.mobile-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.mobile-sheet-grid button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: #fff;
+  border: 1px solid #dbe2df;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mobile-sheet-grid button.active {
+  background: #e5f2ec;
+  border-color: #167466;
+  color: #0d5a4d;
+}
+
+.mobile-sheet-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #edf3f0;
+  color: #167466;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.mobile-sheet-actions {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #dbe2df;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* iOS / Browser Install Guide Modal */
+.pwa-guide-steps {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.pwa-guide-step {
+  background: #f3f7f4;
+  border: 1px solid #d5e3dc;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+
+@media print {
+  .mobile-tabbar,
+  .mobile-sheet-backdrop,
+  .pwa-install-btn {
+    display: none !important;
+  }
+}

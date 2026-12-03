@@ -1,0 +1,61 @@
+{
+  "id": "./",
+  "name": "歷史研習室 — 自主溫習",
+  "short_name": "歷史研習室",
+  "description": "HKDSE 歷史科學生專用版：自主溫習室、歷年題庫、課題筆記與論證練習",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f5f0",
+  "theme_color": "#102d3a",
+  "categories": ["education", "books"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "自主溫習室",
+      "short_name": "自主溫習",
+      "url": "./index.html?tab=revision",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "歷年題庫",
+      "short_name": "歷年題庫",
+      "url": "./index.html?tab=bank",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "課題溫習室",
+      "short_name": "課題筆記",
+      "url": "./index.html?tab=study",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
