@@ -65,6 +65,7 @@
         <button type="button" data-mgo="trainer"><span class="mobile-sheet-badge">練</span>範文練習室</button>
         <button type="button" data-mgo="facts"><span class="mobile-sheet-badge">用</span>史實多用途卡</button>
         <button type="button" data-mgo="timeline"><span class="mobile-sheet-badge">時</span>歷史時序表</button>
+        <button type="button" data-mgo="mindmaps"><span class="mobile-sheet-badge">圖</span>課題腦圖</button>
         <button type="button" data-mgo="study"><span class="mobile-sheet-badge">新</span>課題溫習室</button>
         <button type="button" data-mgo="practice"><span class="mobile-sheet-badge">07</span>練習與回顧</button>
       </div>
@@ -292,6 +293,10 @@
 
   window.addEventListener('popstate', e => {
     if (document.body.classList.contains('class-locked')) return;
+    if (typeof window.hlMindMapLightboxOpen === 'function' && window.hlMindMapLightboxOpen()) {
+      window.hlCloseMindMapLightbox();
+      return;
+    }
     if (!sheetBackdrop.classList.contains('hidden')) {
       closeSheet();
       return;
@@ -314,14 +319,14 @@
     }
   });
 
-  // Handle PWA shortcut query param (?tab=revision|bank|study) once unlocked
+  // Handle PWA shortcut query param (?tab=revision|bank|study|mindmaps) once unlocked
   let handledInitialShortcut = false;
   window.addEventListener('hl-unlocked', () => {
     try { history.replaceState(captureNavState(), ''); } catch {}
     if (!handledInitialShortcut) {
       handledInitialShortcut = true;
       const tabParam = new URLSearchParams(location.search).get('tab');
-      if (tabParam && ['revision', 'bank', 'study', 'trainer', 'facts', 'timeline', 'practice'].includes(tabParam)) {
+      if (tabParam && ['revision', 'bank', 'study', 'mindmaps', 'trainer', 'facts', 'timeline', 'practice'].includes(tabParam)) {
         navigateToModule(tabParam);
         return;
       }
@@ -333,6 +338,10 @@
   let lastBackExitAttempt = 0;
   if (isNative && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
     window.Capacitor.Plugins.App.addListener('backButton', ({ canGoBack }) => {
+      if (typeof window.hlMindMapLightboxOpen === 'function' && window.hlMindMapLightboxOpen()) {
+        window.hlCloseMindMapLightbox();
+        return;
+      }
       if (!sheetBackdrop.classList.contains('hidden')) {
         closeSheet();
         return;
