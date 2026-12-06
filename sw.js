@@ -1,10 +1,15 @@
-const CACHE_NAME = 'history-lab-r5-pwa-v2';
+const CACHE_NAME = 'history-lab-r5-pwa-v3';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './app.css',
+  './app.js',
+  './mindmaps.css',
+  './mindmaps.js',
   './mobile-app.css',
   './mobile-bridge.js',
+  './data/packed.bin',
   './icons/icon.svg',
   './icons/favicon.png',
   './icons/apple-touch-icon.png',
@@ -38,10 +43,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation & HTML/JS/CSS: Network-first with instant offline cache fallback
-  if (req.mode === 'navigate' || /\.(html|js|css|webmanifest)$/i.test(url.pathname)) {
+  // Navigation & HTML/JS/CSS/manifest/data: Network-first (bypass stale HTTP cache) with offline fallback
+  if (req.mode === 'navigate' || /\.(html|js|css|webmanifest|bin)$/i.test(url.pathname)) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then(res => {
           if (res && res.ok) {
             const copy = res.clone();
@@ -56,7 +61,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Icons & static assets: Cache-first
+  // Icons & mind map WebP images: Cache-first (on-demand caching for offline viewing)
   event.respondWith(
     caches.match(req).then(cached => {
       if (cached) return cached;
