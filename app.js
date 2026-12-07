@@ -74,7 +74,7 @@ function exportUser(){download('歷史研習室-學習進度.json',JSON.stringif
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;if(d.nav){go(d.nav);return}if(d.open){openQ(d.open);return}if(d.year){filters.year=d.year;page=1;go('bank');return}if(d.type){filters.type=d.type;page=1;go('bank');return}if(d.skill){view='skills';render();$('#app').innerHTML=title('練好一種方法',d.skill)+`<div class="grid two">${skillCards(d.skill)}</div><div class="actions"><button data-nav="skills">查看全部工具卡</button></div>`;window.scrollTo(0,0);return}if(d.page){page=Number(d.page);render();window.scrollTo(0,0);return}if(d.tab){detailTab=d.tab;render();return}if(d.heatlabel||d.trendlabel){filters={year:d.heatyear||'',paper:trend.paper,q:'',type:trend.kind==='types'?(d.heatlabel||d.trendlabel):'',topic:trend.kind==='topics'?(d.heatlabel||d.trendlabel):'',search:'',saved:false};page=1;go('bank');return}switch(d.action){case'reset':filters={year:'',paper:'',q:'',type:'',topic:'',search:'',saved:false};page=1;render();break;case'savedfilter':filters.saved=!filters.saved;page=1;render();break;case'random':{const a=matching();if(a.length)openQ(a[Math.floor(Math.random()*a.length)].id);else toast('目前沒有可抽選的題目。');break}case'reviewrandom':{const a=R.filter(r=>user.saved.includes(r.id));if(a.length)openQ(a[Math.floor(Math.random()*a.length)].id);else toast('先收藏一道想重溫的題目。');break}case'saveq':user.saved=user.saved.includes(selected)?user.saved.filter(x=>x!==selected):[...user.saved,selected];save();render();break;case'doneq':user.done=user.done.includes(selected)?user.done.filter(x=>x!==selected):[...user.done,selected];save();render();break;case'reveal':revealed=true;render();break;case'print':window.print();break;case'timerstart':startTimer();break;case'timerpause':pauseTimer();break;case'timerreset':pauseTimer();remaining=0;if($('#timerDisplay'))$('#timerDisplay').textContent=timerText();break;case'export':exportUser();break;case'import':$('#importFile').click();break;case'embed':embed();break;case'copycode':copyCode();break;case'selectcode':$('#codeArea').focus();$('#codeArea').select();break;case'closecode':$('#codeDialog').close();break}});
 let searchDebounce;document.addEventListener('input',e=>{const t=e.target;if(t.dataset.draft){user.drafts[t.dataset.draft]=t.value;save();$('#wordCount').textContent=t.value.replace(/\s/g,'').length+' 字元（不含空白） · '+(persistent?'已儲存在本機':'本次頁面暫存');return}if(t.dataset.note){user.notes[t.dataset.note]=t.value;save();return}if(t.id==='search'||t.id==='sourceSearch'){const id=t.id,pos=t.selectionStart,value=t.value;clearTimeout(searchDebounce);searchDebounce=setTimeout(()=>{if(id==='search'){filters.search=value;page=1}else{sourceQuery=value;sourcePage=1}render();const el=$('#'+id);if(el){el.focus();el.setSelectionRange(pos,pos)}},200)}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.filter){filters[t.dataset.filter]=t.value;page=1;render()}if(t.dataset.trend){trend[t.dataset.trend]=['start','end'].includes(t.dataset.trend)?Number(t.value):t.value;if(trend.start>trend.end){if(t.dataset.trend==='start')trend.end=trend.start;else trend.start=trend.end}render()}if(t.dataset.check!==undefined){let a=user.checks[selected]||[],v=Number(t.dataset.check);user.checks[selected]=t.checked?[...new Set([...a,v])]:a.filter(x=>x!==v);save()}if(t.id==='sourceSelect'){sourceIndex=Number(t.value);sourcePage=1;render()}if(t.id==='importFile'&&t.files[0]){try{if(t.files[0].size>10e6)throw Error();const raw=JSON.parse(await t.files[0].text()),v=raw.user;if(raw.format!=='history-lab-1'||!v||!Array.isArray(v.saved)||!Array.isArray(v.done))throw Error();const valid=new Set(R.map(r=>r.id));user.saved=[...new Set([...user.saved,...v.saved.filter(id=>valid.has(id))])];user.done=[...new Set([...user.done,...v.done.filter(id=>valid.has(id))])];for(const k of ['drafts','notes','checks'])for(const [id,val] of Object.entries(v[k]||{})){if(!valid.has(id))continue;if(k==='checks'){if(Array.isArray(val))user[k][id]=val.filter(n=>Number.isInteger(n)&&n>=0&&n<CHECKS.length)}else if(typeof val==='string'&&!user[k][id])user[k][id]=val}mergeRevisionActivities(v.activities);save();render();toast('已合併進度與練習；現有非空白草稿及重溫記錄獲保留。')}catch{toast('無法讀取：請選擇本網站匯出的有效進度 JSON 檔。')}}});
-let encryptedCache=null;
+let encryptedCache=null,mediaCryptoKey=null;
 async function getEncryptedBytes(){
  if(encryptedCache)return encryptedCache;
  const res=await fetch('./data/packed.bin',{cache:'no-cache'});
@@ -89,8 +89,17 @@ async function decryptPacked(passwordAttempt){
  const enc=new TextEncoder();
  const baseKey=await crypto.subtle.importKey('raw',enc.encode(passwordAttempt),'PBKDF2',false,['deriveKey']);
  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:210000,hash:'SHA-256'},baseKey,{name:'AES-GCM',length:256},false,['decrypt']);
- return await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode('hkdse-history-lab-aes256gcm-v1')},key,ciphertext);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode('hkdse-history-lab-aes256gcm-v1')},key,ciphertext);
+ mediaCryptoKey=key;
+ return plain;
 }
+window.hlDecryptMedia=async function(arrayBuffer,aadStr){
+ if(!mediaCryptoKey)throw new Error('LOCKED');
+ const bytes=new Uint8Array(arrayBuffer);
+ if(bytes[0]!==1||bytes.length<30)throw new Error('INVALID_MEDIA_FORMAT');
+ const iv=bytes.subarray(1,13),ciphertext=bytes.subarray(13);
+ return await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(aadStr)},mediaCryptoKey,ciphertext);
+};
 async function unlockWithPassword(rawPw){
  if(!window.crypto||!window.crypto.subtle||typeof DecompressionStream!=='function'){
   const err=new Error('UNSUPPORTED_ENV');err.unsupported=true;throw err;
@@ -142,7 +151,8 @@ document.querySelector('#classLogin').addEventListener('submit',async function(e
 document.querySelector('#classLock').addEventListener('click',function(){
  if(typeof pauseTimer==='function')pauseTimer();
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
- D=null;R=null;
+ D=null;R=null;mediaCryptoKey=null;
+ window.dispatchEvent(new CustomEvent('hl-locked'));
  $('#app').innerHTML='<h1>正在準備歷史研習室…</h1><p>輸入班級密碼後將於本機即時解密載入教材，毋須連接外部服務。</p>';
  document.body.classList.add('class-locked');document.querySelector('#classPassword').value='';
  document.querySelector('#classPassword').focus();window.scrollTo(0,0);
