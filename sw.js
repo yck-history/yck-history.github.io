@@ -1,4 +1,4 @@
-const CACHE_NAME = 'history-lab-r5-pwa-v4';
+const CACHE_NAME = 'history-lab-r5-pwa-v6';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
