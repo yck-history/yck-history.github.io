@@ -8,7 +8,7 @@
  * 當 apiUrl 為空字串 '' 時，網站會自動維持原有的「班級共用密碼」入口模式，不影響正常運作。
  */
 window.HL_AUTH_CONFIG = {
-  apiUrl: '',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbz9G9cJHQl7BxvDkwmuZyYspAC6vWaDHJ4sVNHA-svBwNG3QJ6_J7saKXsh1cyR-7DP/exec',
   allowStudentChangePassword: true,
   heartbeatIntervalSec: 45,
   idleTimeoutSec: 180
