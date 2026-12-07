@@ -1,0 +1,763 @@
+/* 歷史研習室 — 進階歷史時序表（年代分組 + 雙軌並排對照 + 轉捩點 + 歷屆題直連 + 即時排序挑戰） */
+
+.tl-hero {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px;
+  background: linear-gradient(135deg, #e7f2ec 0%, #f5f9f6 100%);
+  border: 1px solid #cde0d5;
+  border-radius: 16px;
+  margin: 18px 0 16px;
+}
+
+.tl-hero-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.tl-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tl-hero-main p {
+  margin: 0;
+  color: #2f4b46;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.tl-hero-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 課題快選分佈膠囊 */
+.tl-topic-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.tl-topic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cddbd3;
+  background: #fff;
+  color: #1d3b37;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tl-topic-pill:hover {
+  border-color: #145d4d;
+  background: #f0f8f4;
+}
+
+.tl-topic-pill.active {
+  background: #173c39;
+  border-color: #173c39;
+  color: #fff;
+}
+
+.tl-topic-pill .tl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.tl-topic-pill .tl-cnt {
+  font-size: 11px;
+  opacity: 0.78;
+  font-weight: 500;
+}
+
+/* 篩選主控制台 */
+.tl-console {
+  background: #fff;
+  border: 1px solid #d3dfd7;
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(16, 45, 58, 0.04);
+}
+
+.tl-era-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed #dce7e0;
+}
+
+.tl-era-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4b655f;
+  margin-right: 4px;
+}
+
+.tl-era-btn {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid #d0ded6;
+  background: #f7faf8;
+  color: #21423d;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tl-era-btn:hover {
+  background: #e6f2ec;
+  border-color: #145d4d;
+}
+
+.tl-era-btn.active {
+  background: #145d4d;
+  border-color: #145d4d;
+  color: #fff;
+  font-weight: 600;
+}
+
+.tl-filter-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1.2fr 0.85fr 0.85fr 1.8fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.tl-filter-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3a5650;
+}
+
+.tl-filter-grid select,
+.tl-filter-grid input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #c9d8cf;
+  border-radius: 8px;
+  font-size: 13.5px;
+  background: #fff;
+  color: #173c39;
+  box-sizing: border-box;
+}
+
+/* 檢視與自測工具列 */
+.tl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tl-seg-group {
+  display: inline-flex;
+  background: #edf5ef;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid #d1e0d6;
+  gap: 2px;
+}
+
+.tl-seg-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #2c4c46;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tl-seg-btn.active {
+  background: #173c39;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.tl-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tl-key-toggle {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #e0b86b;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tl-key-toggle.active {
+  background: #b45309;
+  border-color: #b45309;
+  color: #fff;
+}
+
+/* 結果統計與自測條 */
+.tl-result-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 14px;
+  padding: 10px 14px;
+  background: #f5f9f6;
+  border-radius: 10px;
+  border: 1px solid #dde8e1;
+  font-size: 13px;
+}
+
+.tl-quiz-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #fff9eb;
+  border: 1px solid #ecd08c;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  color: #6b4506;
+  font-size: 13.5px;
+}
+
+/* 即時排序挑戰面板 */
+.tl-sort-drawer {
+  background: #fff;
+  border: 2px solid #145d4d;
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 8px 24px rgba(20, 93, 77, 0.12);
+}
+
+.tl-sort-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tl-sort-head h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  color: #173c39;
+}
+
+.tl-sort-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tl-sort-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid #d5e2da;
+  border-radius: 10px;
+  background: #fafdfb;
+}
+
+.tl-sort-item.correct {
+  border-color: #15803d;
+  background: #f0fdf4;
+}
+
+.tl-sort-item.wrong {
+  border-color: #d97706;
+  background: #fffbeb;
+}
+
+.tl-sort-idx {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #173c39;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.tl-sort-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.tl-sort-body b {
+  font-size: 14.5px;
+  color: #142c29;
+}
+
+.tl-sort-moves {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 年代分組標頭 */
+.tl-decade-group {
+  margin-bottom: 24px;
+}
+
+.tl-decade-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  background: #173c39;
+  color: #fff;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+
+.tl-decade-header h2 {
+  margin: 0;
+  font-size: 15.5px;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+
+.tl-decade-header span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* 模式一：時間軸視圖（Visual Rail） */
+.tl-rail {
+  position: relative;
+  padding-left: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tl-rail::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: linear-gradient(180deg, #b8cfc2 0%, #dce8e1 100%);
+}
+
+.tl-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  gap: 16px;
+  background: #fff;
+  border: 1px solid #d5e1da;
+  border-left: 5px solid var(--topic-color, #145d4d);
+  border-radius: 12px;
+  padding: 15px 18px;
+  transition: box-shadow 0.15s ease;
+}
+
+.tl-card:hover {
+  box-shadow: 0 4px 14px rgba(23, 60, 57, 0.08);
+}
+
+.tl-card.is-key {
+  background: linear-gradient(180deg, #fffdf7 0%, #ffffff 42%);
+  border-color: #e4cfa3;
+}
+
+.tl-card::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  top: 22px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--topic-color, #145d4d);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px #c2d6cb;
+}
+
+.tl-card.is-key::before {
+  width: 12px;
+  height: 12px;
+  left: -25px;
+  background: #d97706;
+  box-shadow: 0 0 0 2px #f3d28f;
+}
+
+.tl-card-date {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-right: 1px solid #e6efe9;
+  padding-right: 12px;
+}
+
+.tl-date-text {
+  font-size: 18px;
+  font-weight: 800;
+  color: #145d4d;
+  line-height: 1.25;
+}
+
+.tl-key-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f2cf7e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tl-stage-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ebf3ee;
+  color: #3f6055;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tl-card-body {
+  min-width: 0;
+}
+
+.tl-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.tl-topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--topic-color, #145d4d);
+}
+
+.tl-subtopic-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #e8effa;
+  color: #1e40af;
+}
+
+.tl-card-title {
+  margin: 4px 0 6px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #122926;
+}
+
+.tl-impact {
+  margin: 0 0 10px;
+  padding: 8px 11px;
+  background: #f4f8f5;
+  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #294641;
+}
+
+.tl-impact strong {
+  color: #145d4d;
+}
+
+/* 關聯歷屆題列 */
+.tl-related-qs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+
+.tl-related-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #546d67;
+}
+
+.tl-q-btn {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid #c6dcd1;
+  background: #f2f9f5;
+  color: #145d4d;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.tl-q-btn:hover {
+  background: #145d4d;
+  color: #fff;
+  border-color: #145d4d;
+}
+
+.tl-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.tl-card-foot .time-source {
+  margin-top: 0;
+  flex: 1;
+  min-width: 200px;
+}
+
+.tl-masked {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px dashed #b45309;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 模式二：東亞 ↔ 世界並排對照視圖 */
+.tl-parallel-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.tl-lane-banner {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tl-lane-banner.east-asia {
+  background: #e6f4ef;
+  color: #0f5147;
+  border: 1px solid #b8dcd0;
+}
+
+.tl-lane-banner.world {
+  background: #e8f0fb;
+  color: #1e3a8a;
+  border: 1px solid #c2d6f4;
+}
+
+.tl-parallel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.tl-lane-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tl-mini-card {
+  background: #fff;
+  border: 1px solid #d5e1da;
+  border-left: 4px solid var(--topic-color, #145d4d);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.tl-mini-card.is-key {
+  background: #fffdf6;
+  border-color: #e6d09c;
+}
+
+.tl-mini-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.tl-mini-date {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #145d4d;
+}
+
+.tl-mini-card h4 {
+  margin: 4px 0 5px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #122926;
+}
+
+.tl-mini-impact {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #3a5550;
+}
+
+.tl-lane-empty {
+  padding: 14px;
+  border: 1px dashed #cfdcd5;
+  border-radius: 10px;
+  color: #6b817c;
+  font-size: 12.5px;
+  text-align: center;
+  background: #fafcfb;
+}
+
+/* 課題色碼 */
+.tl-t-hk { --topic-color: #0f766e; }
+.tl-t-china { --topic-color: #b91c1c; }
+.tl-t-japan { --topic-color: #4338ca; }
+.tl-t-wars { --topic-color: #9a3412; }
+.tl-t-peace { --topic-color: #1d4ed8; }
+.tl-t-europe { --topic-color: #0369a1; }
+.tl-t-cooperation { --topic-color: #15803d; }
+
+/* 響應式調整 */
+@media (max-width: 960px) {
+  .tl-filter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .tl-hero {
+    flex-direction: column;
+    padding: 16px;
+  }
+  .tl-card {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 13px 14px;
+  }
+  .tl-card-date {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    border-right: none;
+    border-bottom: 1px solid #e6efe9;
+    padding-right: 0;
+    padding-bottom: 8px;
+  }
+  .tl-parallel-head,
+  .tl-parallel-grid {
+    grid-template-columns: 1fr;
+  }
+  .tl-rail {
+    padding-left: 18px;
+  }
+  .tl-card::before {
+    left: -17px;
+  }
+  .tl-card.is-key::before {
+    left: -18px;
+  }
+}
+
+/* 列印模式 */
+@media print {
+  .tl-console,
+  .tl-topic-pills,
+  .tl-hero-side,
+  .tl-quiz-banner,
+  .tl-sort-drawer,
+  .tl-related-qs,
+  .tl-card-foot button {
+    display: none !important;
+  }
+  .tl-decade-header {
+    background: #e5eee8 !important;
+    color: #000 !important;
+    border: 1px solid #9bb5a8;
+  }
+  .tl-decade-header h2 {
+    color: #000 !important;
+  }
+  .tl-card,
+  .tl-mini-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+  .tl-rail {
+    padding-left: 0;
+  }
+  .tl-rail::before,
+  .tl-card::before {
+    display: none;
+  }
+}

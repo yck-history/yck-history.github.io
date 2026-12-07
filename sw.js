@@ -1,4 +1,4 @@
-const CACHE_NAME = 'history-lab-r5-pwa-v6';
+const CACHE_NAME = 'history-lab-r5-pwa-v7';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const PRECACHE_ASSETS = [
   './app.js',
   './mindmaps.css',
   './mindmaps.js',
+  './timeline-pro.css',
+  './timeline-pro.js',
   './teacher-admin.css',
   './auth-config.js',
   './auth-tracker.js',
