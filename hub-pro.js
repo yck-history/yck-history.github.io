@@ -228,30 +228,71 @@
       : [];
     const lastDraftRec = draftedIds.length && typeof R !== 'undefined' ? R.find(x => x.id === draftedIds[draftedIds.length - 1]) : null;
 
+    const ITEM_ICONS = { drill: '⚡', study: '📘', mindmap: '🧠', question: '✍️', guide: '🎯', timeline: '📅', url: '🔗' };
+    const ITEM_BTN_LABELS = {
+      drill: it => it.done ? '再練刷新高分' : '開始特訓 →',
+      study: it => it.done ? '重溫筆記' : '前往溫習 →',
+      mindmap: it => it.done ? '重看腦圖' : '開啟腦圖 →',
+      question: it => it.done ? '檢視題目' : (it.requireSubmit === false ? '檢視範文 →' : '前往作答 →'),
+      guide: it => it.done ? '重溫技巧' : '閱讀技巧 →',
+      timeline: it => it.done ? '重看時序' : '開啟時序 →',
+      url: it => it.done ? '再次開啟 ↗' : '開啟資源 ↗'
+    };
+
     const assigns = Array.isArray(myAssignments) ? myAssignments : [];
     const pendingAsgs = assigns.filter(a => !a.passed);
 
     const assignBlock = assigns.length ? `
       <section class="hp-assign-box">
         <div class="hp-assign-head">
-          <h2>📌 老師本週指派任務（${pendingAsgs.length ? `尚有 ${pendingAsgs.length} 項待達標` : '全部已達標 ✓'}）</h2>
+          <h2>📌 老師本週指派任務（${pendingAsgs.length ? `尚有 ${pendingAsgs.length} 份待完成` : '全部已完成 ✓'}）</h2>
           ${isTeacher ? '<button type="button" data-nav="admin">前往教師後台管理任務 →</button>' : '<button type="button" data-hp-refresh-asg="1">🔄 重新檢查進度</button>'}
         </div>
         <div class="hp-assign-list">
-          ${assigns.map(a => `
+          ${assigns.map(a => {
+            const items = Array.isArray(a.items) && a.items.length
+              ? a.items
+              : [{
+                  id: 'legacy', type: 'drill', mode: a.mode, topic: a.topic || 'all', minPct: a.minPct || 70,
+                  label: `${MODE_LABELS[a.mode] || a.mode}（${TOPIC_LABELS[a.topic] || a.topic || '綜合'}）`,
+                  done: Boolean(a.passed),
+                  statusText: a.passed ? `已達標（最高 ${a.bestPct}%）` : a.attempts ? `最高 ${a.bestPct}%（需達 ${a.minPct}%）` : `待完成（需達 ${a.minPct}%）`
+                }];
+            const doneCnt = a.doneCount != null ? a.doneCount : items.filter(x => x.done).length;
+            const totCnt = a.totalItems != null ? a.totalItems : items.length;
+            return `
             <div class="hp-assign-item ${a.passed ? 'done' : ''}">
-              <div class="hp-assign-info">
-                <div style="display:flex;flex-wrap:wrap;gap:6px">
-                  <span class="tag ${a.passed ? 'teal' : 'gold'}">${a.passed ? `✓ 已達標（最高 ${a.bestPct}%）` : a.attempts ? `⚠️ 最高 ${a.bestPct}%（需達 ${a.minPct}%）` : `未完成（需達 ${a.minPct}%）`}</span>
-                  <span class="tag">${safeEsc(MODE_LABELS[a.mode] || a.mode)} · ${safeEsc(TOPIC_LABELS[a.topic] || a.topic)}</span>
-                  ${a.dueDate ? `<span class="tag">截止：${safeEsc(a.dueDate)}</span>` : ''}
+              <div class="hp-assign-top">
+                <div class="hp-assign-info">
+                  <div style="display:flex;flex-wrap:wrap;gap:6px">
+                    <span class="tag ${a.passed ? 'teal' : 'gold'}">${a.passed ? `✓ 全部完成（${doneCnt}/${totCnt}）` : `進度 ${doneCnt} / ${totCnt} 項`}</span>
+                    ${a.dueDate ? `<span class="tag">截止：${safeEsc(a.dueDate)}</span>` : ''}
+                  </div>
+                  <h3>${safeEsc(a.title)}</h3>
+                  ${a.note ? `<small class="muted">${safeEsc(a.note)}</small>` : ''}
                 </div>
-                <h3>${safeEsc(a.title)}</h3>
-                ${a.note ? `<small class="muted">${safeEsc(a.note)}</small>` : ''}
               </div>
-              <button class="${a.passed ? '' : 'primary'}" data-hp-launch-mode="${safeEsc(a.mode)}" data-hp-launch-topic="${safeEsc(a.topic)}">${a.passed ? '再練刷新高分' : '立即完成任務 →'}</button>
-            </div>
-          `).join('')}
+              <div class="hp-pack-list">
+                ${items.map((it, idx) => {
+                  const icon = ITEM_ICONS[it.type] || '📌';
+                  const btnLabel = (ITEM_BTN_LABELS[it.type] || (() => '前往 →'))(it);
+                  const fallbackLabel = it.type === 'drill'
+                    ? `${MODE_LABELS[it.mode] || it.mode}（${TOPIC_LABELS[it.topic] || it.topic || '綜合'}）`
+                    : (it.label || '任務項目');
+                  return `<div class="hp-pack-row ${it.done ? 'done' : ''}">
+                    <div class="hp-pack-left">
+                      <span class="hp-pack-check">${it.done ? '✓' : idx + 1}</span>
+                      <div class="hp-pack-meta">
+                        <b>${icon} ${safeEsc(it.label || fallbackLabel)}</b>
+                        <small>${safeEsc(it.statusText || (it.done ? '已完成' : '待完成'))}</small>
+                      </div>
+                    </div>
+                    <button type="button" class="${it.done ? '' : 'primary'}" style="padding:6px 12px;font-size:12.5px" data-hp-open-asg="${safeEsc(a.assignId)}" data-hp-open-idx="${idx}">${btnLabel}</button>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>`;
+          }).join('')}
         </div>
       </section>
     ` : '';
@@ -399,6 +440,85 @@
         window.HLDrill.launchWrongBank();
       } else if (typeof go === 'function') {
         go('drill');
+      }
+      return;
+    }
+    if (d.hpOpenAsg) {
+      const a = (Array.isArray(myAssignments) ? myAssignments : []).find(x => x.assignId === d.hpOpenAsg);
+      if (!a) return;
+      const items = Array.isArray(a.items) && a.items.length
+        ? a.items
+        : [{ id: 'legacy', type: 'drill', mode: a.mode, topic: a.topic || 'all', minPct: a.minPct || 70 }];
+      const it = items[Number(d.hpOpenIdx || 0)];
+      if (!it) return;
+
+      const recordItemDone = () => {
+        if (!it.done) {
+          it.done = true;
+          it.statusText = it.type === 'url' ? '已開啟檢視' : '已溫習完成';
+          if (Array.isArray(a.items)) {
+            a.doneCount = a.items.filter(x => x.done).length;
+            a.passed = a.items.length > 0 && a.doneCount === a.items.length;
+          }
+        }
+        if (window.HLAuth && window.HLAuth.isEnabled() && window.HLAuth.getSession()) {
+          window.HLAuth.apiCall('complete_assign_item', {
+            assignId: a.assignId,
+            itemId: it.id || ('it_' + d.hpOpenIdx),
+            itemType: it.type,
+            detail: String(it.label || '').slice(0, 120)
+          }).catch(() => {});
+        }
+      };
+
+      if (it.type === 'drill') {
+        if (window.HLDrill && typeof window.HLDrill.launch === 'function') {
+          window.HLDrill.launch(it.mode || 'facts', it.topic || 'all');
+        } else if (typeof go === 'function') go('drill');
+      } else if (it.type === 'study') {
+        recordItemDone();
+        if (typeof studyTopicId !== 'undefined') {
+          studyTopicId = it.topicId || '';
+          studySectionId = it.sectionId || '';
+        }
+        if (typeof go === 'function') go('study');
+      } else if (it.type === 'mindmap') {
+        recordItemDone();
+        if (typeof go === 'function') go('mindmaps');
+        if (it.mapId) {
+          setTimeout(() => {
+            const cardBtn = document.querySelector(`[data-mm-open="${it.mapId}"]`);
+            if (cardBtn) cardBtn.click();
+          }, 80);
+        }
+      } else if (it.type === 'timeline') {
+        recordItemDone();
+        if (typeof timeFilter !== 'undefined') {
+          timeFilter = { topic: it.topic || '', category: '', start: '', end: '', q: it.query || '' };
+        }
+        if (typeof go === 'function') go('timeline');
+      } else if (it.type === 'guide') {
+        recordItemDone();
+        if (typeof guideId !== 'undefined') {
+          guideId = it.guideId || null;
+          guideAll = false;
+        }
+        if (typeof go === 'function') go(Number(it.paper) === 2 ? 'essay' : 'dbq');
+      } else if (it.type === 'question') {
+        if (it.requireSubmit === false) recordItemDone();
+        if (typeof openQ === 'function' && it.questionId) {
+          openQ(it.questionId);
+          if (typeof detailTab !== 'undefined') {
+            detailTab = it.requireSubmit === false ? 'analysis' : 'write';
+            if (typeof render === 'function') render();
+          }
+        }
+      } else if (it.type === 'url') {
+        if (/^https?:\/\//i.test(String(it.url || ''))) {
+          recordItemDone();
+          window.open(it.url, '_blank', 'noopener,noreferrer');
+          if (typeof render === 'function') render();
+        }
       }
       return;
     }
