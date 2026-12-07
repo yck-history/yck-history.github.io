@@ -107,7 +107,7 @@
   let asgBuilderTab = 'drill'; // drill | study | mindmap | question | guide | url
   let asgStudyTopic = '';
   let asgGuideKind = '1'; // '1' (卷一DBQ) | '2' (卷二論述) | 'timeline'
-  let asgQQuery = '';
+  let asgQFilter = { topic: '', paper: '', year: '', type: '', q: '' };
   let asgItemSeq = 1;
 
   // 列印學生派發條專用容器
@@ -669,6 +669,104 @@
     return { icon: meta.icon, typeLabel: meta.label, title: it.label || meta.label, sub: '' };
   }
 
+  function getFilteredPastPapers() {
+    const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
+    const f = asgQFilter;
+    const qTerm = String(f.q || '').trim().toLowerCase();
+    return allQ.filter(r => {
+      if (f.topic && !(r.topics || []).includes(f.topic)) return false;
+      if (f.paper && String(r.paper) !== String(f.paper)) return false;
+      if (f.year && String(r.year) !== String(f.year)) return false;
+      if (f.type && !(r.types || []).includes(f.type)) return false;
+      if (qTerm && !`${r.year} 卷${r.paper === 1 ? '一' : '二'} p${r.paper} q${r.q} ${r.id} ${r.title} ${(r.topics || []).join(' ')} ${(r.types || []).join(' ')}`.toLowerCase().includes(qTerm)) {
+        return false;
+      }
+      return true;
+    }).sort((a, b) => (b.year - a.year) || (a.paper - b.paper) || String(a.q).localeCompare(String(b.q), 'zh-Hant', { numeric: true }));
+  }
+
+  function renderAsgQPreviewHtml(r) {
+    if (!r) return '<span class="small muted">目前篩選條件下沒有符合的試題，請放寬條件或按「重設篩選」。</span>';
+    const topicTags = (r.topics || []).map(t => `<span class="tag teal">${safeEsc(t)}</span>`).join(' ');
+    const typeTags = (r.types || []).map(t => `<span class="tag">${safeEsc(t)}</span>`).join(' ');
+    return `<div style="padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #d7e4dd;margin-top:8px">
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px">
+        <span class="tag gold">${r.year} 卷${r.paper === 1 ? '一' : '二'} Q${safeEsc(r.q)}${r.marks && r.marks !== '見原文件' ? `（${safeEsc(r.marks)}分）` : ''}</span>
+        ${topicTags} ${typeTags}
+      </div>
+      <div style="font-size:13px;color:#102d3a;line-height:1.5">${safeEsc(r.title)}</div>
+    </div>`;
+  }
+
+  function refreshAsgQuestionSelect() {
+    const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
+    const hits = getFilteredPastPapers();
+    const sel = document.getElementById('asgQSelect');
+    const cnt = document.getElementById('asgQCount');
+    const prev = document.getElementById('asgQPreview');
+    if (cnt) cnt.textContent = `符合 ${hits.length} / ${allQ.length} 題`;
+    if (sel) {
+      sel.innerHTML = hits.length
+        ? hits.map(r => `<option value="${safeEsc(r.id)}">${r.year} 卷${r.paper === 1 ? '一' : '二'} Q${safeEsc(r.q)}｜${safeEsc(String(r.title || '').slice(0, 56))}</option>`).join('')
+        : '<option value="">找不到符合條件的試題</option>';
+    }
+    if (prev) prev.innerHTML = renderAsgQPreviewHtml(hits[0] || null);
+  }
+
+  function renderQuestionSubpanel() {
+    const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
+    const topicOpts = Array.from(new Set(allQ.flatMap(r => r.topics || []))).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    const typeOpts = Array.from(new Set(allQ.flatMap(r => r.types || []))).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    const yearOpts = Array.from(new Set(allQ.map(r => r.year).filter(Boolean))).sort((a, b) => b - a);
+    const hits = getFilteredPastPapers();
+    return `
+      <div class="tl-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))">
+        <label>課題
+          <select id="asgQTopic">
+            <option value="">全部課題</option>
+            ${topicOpts.map(t => `<option value="${safeEsc(t)}" ${asgQFilter.topic === t ? 'selected' : ''}>${safeEsc(t)}</option>`).join('')}
+          </select>
+        </label>
+        <label>卷別
+          <select id="asgQPaper">
+            <option value="">全部卷別</option>
+            <option value="1" ${asgQFilter.paper === '1' ? 'selected' : ''}>卷一（資料回應題）</option>
+            <option value="2" ${asgQFilter.paper === '2' ? 'selected' : ''}>卷二（論述題）</option>
+          </select>
+        </label>
+        <label>年份
+          <select id="asgQYear">
+            <option value="">全部年份</option>
+            ${yearOpts.map(y => `<option value="${y}" ${String(asgQFilter.year) === String(y) ? 'selected' : ''}>${y} 年</option>`).join('')}
+          </select>
+        </label>
+        <label>題型
+          <select id="asgQType">
+            <option value="">全部題型</option>
+            ${typeOpts.map(t => `<option value="${safeEsc(t)}" ${asgQFilter.type === t ? 'selected' : ''}>${safeEsc(t)}</option>`).join('')}
+          </select>
+        </label>
+        <label>關鍵字（選填）
+          <input id="asgQSearch" type="search" value="${safeEsc(asgQFilter.q)}" placeholder="即時過濾（零延遲）">
+        </label>
+      </div>
+      <label style="display:block;margin-top:10px">
+        <span>選擇指定試題（<strong id="asgQCount" style="color:#145d4d">符合 ${hits.length} / ${allQ.length} 題</strong>）</span>
+        <select id="asgQSelect" style="margin-top:4px">
+          ${hits.length ? hits.map(r => `<option value="${safeEsc(r.id)}">${r.year} 卷${r.paper === 1 ? '一' : '二'} Q${safeEsc(r.q)}｜${safeEsc(String(r.title || '').slice(0, 56))}</option>`).join('') : '<option value="">找不到符合條件的試題</option>'}
+        </select>
+      </label>
+      <div id="asgQPreview">${renderAsgQPreviewHtml(hits[0] || null)}</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer">
+        <input id="asgQReqSub" type="checkbox" checked style="width:auto">
+        <span>要求學生於「我的作答」提交自動結構體檢才計完成（不勾選則閱讀拆題／範文即計完成）</span>
+      </label>
+      <div class="actions" style="margin:10px 0 0">
+        <button type="button" data-asg-add="question">＋ 加入此歷年試題到清單</button>
+        <button type="button" data-asg-qreset="1">重設試題篩選</button>
+      </div>`;
+  }
+
   function renderBuilderSubpanel() {
     if (asgBuilderTab === 'drill') {
       return `
@@ -733,30 +831,7 @@
     }
 
     if (asgBuilderTab === 'question') {
-      const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
-      const qTerm = asgQQuery.trim().toLowerCase();
-      const hits = (qTerm
-        ? allQ.filter(r => `${r.year} 卷${r.paper === 1 ? '一' : '二'} p${r.paper} q${r.q} ${r.id} ${r.title} ${(r.topics || []).join(' ')}`.toLowerCase().includes(qTerm))
-        : [...allQ].sort((a, b) => (b.year - a.year) || (b.paper - a.paper))
-      ).slice(0, 60);
-      return `
-        <div class="grid two" style="gap:10px">
-          <label>搜尋歷年試題（共 ${allQ.length} 題）
-            <input id="asgQSearch" type="search" value="${safeEsc(asgQQuery)}" placeholder="輸入年份、卷別、課題或關鍵字（如：2024 卷二 香港）">
-          </label>
-          <label>選擇指定試題（顯示前 ${hits.length} 題）
-            <select id="asgQSelect">
-              ${hits.length ? hits.map(r => `<option value="${safeEsc(r.id)}">${r.year} 卷${r.paper === 1 ? '一' : '二'} Q${safeEsc(r.q)}｜${safeEsc(String(r.title || '').slice(0, 46))}</option>`).join('') : '<option value="">找不到符合試題</option>'}
-            </select>
-          </label>
-        </div>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer">
-          <input id="asgQReqSub" type="checkbox" checked style="width:auto">
-          <span>要求學生於「我的作答」提交自動結構體檢才計完成（不勾選則閱讀拆題／範文即計完成）</span>
-        </label>
-        <div class="actions" style="margin:10px 0 0">
-          <button type="button" data-asg-add="question">＋ 加入此歷年試題到清單</button>
-        </div>`;
+      return renderQuestionSubpanel();
     }
 
     if (asgBuilderTab === 'guide') {
@@ -1244,6 +1319,23 @@
       syncAsgDraftFields();
       asgGuideKind = t.value;
       if (typeof render === 'function') render();
+    } else if (t.id === 'asgQTopic') {
+      asgQFilter.topic = t.value;
+      refreshAsgQuestionSelect();
+    } else if (t.id === 'asgQPaper') {
+      asgQFilter.paper = t.value;
+      refreshAsgQuestionSelect();
+    } else if (t.id === 'asgQYear') {
+      asgQFilter.year = t.value;
+      refreshAsgQuestionSelect();
+    } else if (t.id === 'asgQType') {
+      asgQFilter.type = t.value;
+      refreshAsgQuestionSelect();
+    } else if (t.id === 'asgQSelect') {
+      const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
+      const found = allQ.find(x => x.id === t.value) || null;
+      const prev = document.getElementById('asgQPreview');
+      if (prev) prev.innerHTML = renderAsgQPreviewHtml(found);
     } else if (t.dataset && t.dataset.adminCheck) {
       if (t.checked) selectedUsers.add(t.dataset.adminCheck);
       else selectedUsers.delete(t.dataset.adminCheck);
@@ -1252,7 +1344,6 @@
   });
 
   let accSearchTimer;
-  let asgQSearchTimer;
   document.addEventListener('input', e => {
     if (e.target.id === 'adminAccountSearch') {
       const val = e.target.value;
@@ -1265,16 +1356,9 @@
         if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
       }, 150);
     } else if (e.target.id === 'asgQSearch') {
-      syncAsgDraftFields();
-      const val = e.target.value;
-      const pos = e.target.selectionStart;
-      clearTimeout(asgQSearchTimer);
-      asgQSearchTimer = setTimeout(() => {
-        asgQQuery = val;
-        if (typeof render === 'function') render();
-        const inp = document.getElementById('asgQSearch');
-        if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
-      }, 150);
+      // 零延遲局部更新：只重刷試題下拉清單與預覽，完全不重繪整頁
+      asgQFilter.q = e.target.value;
+      refreshAsgQuestionSelect();
     }
   });
 
@@ -1496,6 +1580,16 @@
       syncAsgDraftFields();
       asgDraft.items = [];
       if (typeof render === 'function') render();
+      return;
+    }
+
+    if (d.asgQreset) {
+      asgQFilter = { topic: '', paper: '', year: '', type: '', q: '' };
+      ['asgQTopic', 'asgQPaper', 'asgQYear', 'asgQType', 'asgQSearch'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      refreshAsgQuestionSelect();
       return;
     }
 
