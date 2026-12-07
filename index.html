@@ -17,6 +17,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="./app.css">
   <link rel="stylesheet" href="./mindmaps.css">
+  <link rel="stylesheet" href="./teacher-admin.css">
   <link rel="stylesheet" href="./mobile-app.css">
 </head>
 <body class="class-locked">
@@ -40,6 +41,7 @@
     <aside class="sidebar">
       <div class="brand"><span class="seal">史</span>歷史研習室<small>HKDSE HISTORY LAB</small></div>
       <nav class="nav" aria-label="主選單">
+        <button data-nav="admin" class="teacher-only hidden"><span>管</span>教師後台</button>
         <button data-nav="revision"><span>測</span>自主溫習室</button>
         <button data-nav="trainer"><span>練</span>範文練習室</button>
         <button data-nav="facts"><span>用</span>史實多用途卡</button>
@@ -75,8 +77,11 @@
 
   <div id="toast" role="status" class="toast hidden"></div>
 
+  <script src="./auth-config.js"></script>
   <script src="./app.js"></script>
   <script src="./mindmaps.js"></script>
+  <script src="./auth-tracker.js"></script>
+  <script src="./teacher-admin.js"></script>
   <script src="./mobile-bridge.js"></script>
 </body>
 </html>

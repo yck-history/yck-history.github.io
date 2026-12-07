@@ -61,6 +61,7 @@
       </div>
       <div class="mobile-sheet-group">核心溫習與實戰訓練</div>
       <div class="mobile-sheet-grid">
+        <button type="button" data-mgo="admin" class="teacher-only hidden"><span class="mobile-sheet-badge">管</span>教師後台</button>
         <button type="button" data-mgo="revision"><span class="mobile-sheet-badge">測</span>自主溫習室</button>
         <button type="button" data-mgo="trainer"><span class="mobile-sheet-badge">練</span>範文練習室</button>
         <button type="button" data-mgo="facts"><span class="mobile-sheet-badge">用</span>史實多用途卡</button>
@@ -102,6 +103,9 @@
   }
 
   function openSheet() {
+    if (window.HLAuth && typeof window.HLAuth.syncRoleAndBarUI === 'function') {
+      window.HLAuth.syncRoleAndBarUI();
+    }
     syncMobileUI();
     sheetBackdrop.classList.remove('hidden');
   }

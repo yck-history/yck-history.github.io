@@ -449,6 +449,7 @@
 
   window.hlMindMapLightboxOpen = () => isOpen;
   window.hlCloseMindMapLightbox = closeLightbox;
+  window.hlCurrentMindMap = () => (isOpen ? (lbList[lbIndex] || null) : null);
 
   document.getElementById('mmLbClose').addEventListener('click', closeLightbox);
   document.getElementById('mmZoomIn').addEventListener('click', () => setZoom(scale + 0.5));
