@@ -25,6 +25,7 @@
     facts: '史實快閃配對',
     explain: '敘事→解釋辨析',
     evidence: '選材對題判別',
+    dbq_trap: 'DBQ 推論陷阱快測',
     sort: '年代先後排序'
   };
 
@@ -39,7 +40,7 @@
     cooperation: '社會文化協作'
   };
 
-  let adminTab = 'overview'; // overview | quizzes | logs | accounts
+  let adminTab = 'overview'; // overview | assignments | quizzes | logs | accounts
   let adminDays = 7;
   let adminClass = '';
   let adminUserFilter = '';
@@ -51,6 +52,8 @@
   let statsData = null;
   let quizStatsData = null;
   let quizStatsNotice = '';
+  let assignData = null;
+  let assignNotice = '';
   let usersData = [];
   let selectedUsers = new Set();
   let lastIssuedCreds = []; // 新建或重設後的帳密清單，供即時匯出／列印
@@ -133,7 +136,7 @@
     if (typeof render === 'function' && view === 'admin') render();
 
     try {
-      const [st, us, qz] = await Promise.all([
+      const [st, us, qz, asg] = await Promise.all([
         window.HLAuth.apiCall('admin_stats', {
           days: adminDays,
           className: adminClass,
@@ -144,18 +147,28 @@
           days: Math.max(adminDays, 30),
           className: adminClass,
           username: adminUserFilter
-        }).catch(err => ({ __err: err }))
+        }).catch(err => ({ __err: err })),
+        window.HLAuth.apiCall('admin_list_assignments', {}).catch(err => ({ __err: err }))
       ]);
       statsData = st;
       usersData = us.users || [];
       if (qz && qz.__err) {
         quizStatsData = null;
         quizStatsNotice = (qz.__err.code === 'UNKNOWN_ACTION')
-          ? '尚未啟用雲端測驗紀錄：請將新版 backend/google-apps-script/Code.gs 貼回 Apps Script 並「管理部署作業 → 更新版本」一次即可自動啟用！'
+          ? '尚未啟用雲端測驗紀錄：請將新版 backend/google-apps-script/Code.gs 貼回 Apps Script 並「管理部署作業 → 編輯 → 新版本 → 部署」即可自動啟用！'
           : (qz.__err.message || '暫未能讀取測驗紀錄');
       } else {
         quizStatsData = qz;
         quizStatsNotice = '';
+      }
+      if (asg && asg.__err) {
+        assignData = null;
+        assignNotice = (asg.__err.code === 'UNKNOWN_ACTION')
+          ? '尚未啟用功課任務派發功能：請將最新版 backend/google-apps-script/Code.gs 貼回 Apps Script 並更新部署至「新版本」即可啟用！'
+          : (asg.__err.message || '暫未能讀取功課任務');
+      } else {
+        assignData = asg;
+        assignNotice = '';
       }
     } catch (err) {
       adminError = err && err.message ? err.message : '無法讀取教師後台資料，請檢查網路或後端部署狀態。';
@@ -588,6 +601,115 @@
     `;
   }
 
+  function renderAssignmentsTab() {
+    if (assignNotice) {
+      return `<div class="notice" role="alert"><b>功課任務提示：</b>${safeEsc(assignNotice)}</div>`;
+    }
+    const classes = (assignData && assignData.classes) || Array.from(new Set(usersData.filter(u => u.role !== 'teacher' && u.className).map(u => u.className))).sort();
+    const list = (assignData && assignData.assignments) || [];
+    const defaultDue = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+
+    return `
+      <section class="card" style="margin-bottom:18px">
+        <h3 style="margin-top:0">📌 一鍵派發本週功課／自動計分小測任務</h3>
+        <p class="small muted">派發後，目標班別學生登入首頁即見任務提示；完成對應特訓達及格線後系統自動打剔，教師後台即時產生未交／未達標點名單。</p>
+        <form id="adminCreateAssignForm" style="margin-top:12px">
+          <div class="tl-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+            <label>目標班別
+              <select id="asgClass">
+                <option value="ALL">全級全部班別（ALL）</option>
+                ${classes.map(c => `<option value="${safeEsc(c)}">${safeEsc(c)}</option>`).join('')}
+              </select>
+            </label>
+            <label>特訓模式
+              <select id="asgMode">
+                ${Object.entries(DRILL_MODE_LABELS).map(([k, v]) => `<option value="${k}">${safeEsc(v)}</option>`).join('')}
+              </select>
+            </label>
+            <label>課題範圍
+              <select id="asgTopic">
+                ${Object.entries(DRILL_TOPIC_LABELS).map(([k, v]) => `<option value="${k}">${safeEsc(v)}</option>`).join('')}
+              </select>
+            </label>
+            <label>及格標準
+              <select id="asgMinPct">
+                <option value="60">60%（基礎達標）</option>
+                <option value="70" selected>70%（建議標準）</option>
+                <option value="80">80%（拔尖要求）</option>
+              </select>
+            </label>
+            <label>截止日期
+              <input id="asgDue" type="date" value="${defaultDue}">
+            </label>
+          </div>
+          <div class="grid two" style="margin-top:10px;gap:12px">
+            <label>任務名稱（顯示予學生）
+              <input id="asgTitle" required maxlength="100" placeholder="例如：第 12 週小測 — 兩次大戰史實與解釋">
+            </label>
+            <label>老師備註（選填）
+              <input id="asgNote" maxlength="200" placeholder="例如：先看課題腦圖 04-p1 再做測驗">
+            </label>
+          </div>
+          <div class="actions" style="margin-top:12px;margin-bottom:0">
+            <button type="submit" class="primary">📌 立即派發任務 →</button>
+          </div>
+        </form>
+      </section>
+
+      <div class="sectionHead"><h2>已派發任務與自動點名進度（${list.length} 項）</h2></div>
+      ${list.length ? list.map(a => {
+        const isClosed = a.status !== 'active';
+        const notDone = [...(a.missingList || []), ...(a.triedNotPassedList || [])];
+        return `<article class="card" style="margin-bottom:14px;border-left:5px solid ${isClosed ? '#94a3b8' : '#4338ca'}">
+          <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px">
+            <div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+                <span class="tag ${isClosed ? '' : 'teal'}">${isClosed ? '已結束' : '進行中'}</span>
+                <span class="tag gold">對象：${safeEsc(a.className === 'ALL' ? '全級' : a.className)}</span>
+                <span class="tag">${safeEsc(DRILL_MODE_LABELS[a.mode] || a.mode)} · ${safeEsc(DRILL_TOPIC_LABELS[a.topic] || a.topic)}</span>
+                <span class="tag">及格線 ${a.minPct}%</span>
+                ${a.dueDate ? `<span class="tag">截止：${safeEsc(a.dueDate)}</span>` : ''}
+              </div>
+              <h3 style="margin:4px 0">${safeEsc(a.title)}</h3>
+              ${a.note ? `<p class="small muted" style="margin:2px 0">${safeEsc(a.note)}</p>` : ''}
+            </div>
+            <div class="actions" style="margin:0">
+              <button type="button" data-asg-copy="${safeEsc(a.assignId)}">📋 複製未交／未達標名單（${notDone.length}）</button>
+              <button type="button" data-asg-toggle="${safeEsc(a.assignId)}" data-asg-next="${isClosed ? 'active' : 'closed'}">${isClosed ? '重新開放' : '結束任務'}</button>
+              <button type="button" data-asg-del="${safeEsc(a.assignId)}">刪除</button>
+            </div>
+          </div>
+
+          <div style="margin:12px 0 8px">
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
+              <strong>達標進度：${a.passedCount} / ${a.totalStudents} 人（${a.passRate}%）</strong>
+              <span class="small muted">✓ 已達標 ${a.passedCount} ｜ ⚠️ 已做未達標 ${a.triedNotPassedCount} ｜ ✕ 尚未提交 ${a.missingCount}</span>
+            </div>
+            <div class="dp-tbar-track"><div class="dp-tbar-fill" style="width:${a.passRate}%"></div></div>
+          </div>
+
+          <details ${!isClosed ? 'open' : ''} style="margin-top:8px">
+            <summary style="cursor:pointer;font-size:13px;font-weight:600;color:#145d4d">查看自動點名單明細</summary>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px">
+              <div style="background:#fff5f5;border:1px solid #fecaca;border-radius:10px;padding:10px">
+                <b style="color:#991b1b;font-size:12.5px">✕ 尚未提交（${a.missingCount}）</b>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.missingList || []).length ? a.missingList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)}</span>`).join('') : '<span class="small muted">全部學生已提交！</span>'}</div>
+              </div>
+              <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px">
+                <b style="color:#92400e;font-size:12.5px">⚠️ 已做未達標（${a.triedNotPassedCount}）</b>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.triedNotPassedList || []).length ? a.triedNotPassedList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)} (${s.bestPct}%)</span>`).join('') : '<span class="small muted">無</span>'}</div>
+              </div>
+              <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px">
+                <b style="color:#166534;font-size:12.5px">✓ 已達標（${a.passedCount}）</b>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.passedList || []).length ? a.passedList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)} (${s.bestPct}%)</span>`).join('') : '<span class="small muted">暫無人達標</span>'}</div>
+              </div>
+            </div>
+          </details>
+        </article>`;
+      }).join('') : '<div class="empty">尚未派發任何任務。請在上方表單建立第一項每週小測任務！</div>'}
+    `;
+  }
+
   function adminPage() {
     if (!window.HLAuth || !window.HLAuth.isTeacher()) {
       return '<div class="empty"><h2>無權限存取</h2><p>此頁面僅限教師管理員帳號使用。</p><button type="button" class="primary" data-nav="home">返回首頁</button></div>';
@@ -597,20 +719,24 @@
       setTimeout(() => loadAdminData(false), 0);
     }
 
+    const activeAsgCount = ((assignData && assignData.assignments) || []).filter(a => a.status === 'active').length;
+
     const body = adminTab === 'overview'
       ? renderOverviewTab()
-      : adminTab === 'quizzes'
-        ? renderQuizzesTab()
-        : adminTab === 'logs'
-          ? renderLogsTab()
-          : renderAccountsTab();
+      : adminTab === 'assignments'
+        ? renderAssignmentsTab()
+        : adminTab === 'quizzes'
+          ? renderQuizzesTab()
+          : adminTab === 'logs'
+            ? renderLogsTab()
+            : renderAccountsTab();
 
     return `
       <section class="admin-head noprint">
         <div>
           <span class="tag gold">TEACHER ADMIN CONSOLE</span>
           <h2>教師後台管理中心</h2>
-          <p>批量產生／增刪學生帳密，並即時掌握全班登入紀錄、互動特訓成績與題庫作答提交。</p>
+          <p>一鍵派發自動計分功課任務、即時點名未交名單，並掌握全班成績與瀏覽進度。</p>
         </div>
         <div class="actions" style="margin:0">
           <button type="button" data-admin-action="refresh">${adminLoading ? '載入中…' : '🔄 重新整理數據'}</button>
@@ -619,10 +745,11 @@
       </section>
       ${adminError ? `<div class="notice" role="alert"><b>讀取錯誤：</b>${safeEsc(adminError)}</div>` : ''}
       <div class="admin-tabs noprint">
-        <button type="button" class="${adminTab === 'overview' ? 'active' : ''}" data-admin-tab="overview">📊 總覽與學生報表</button>
+        <button type="button" class="${adminTab === 'overview' ? 'active' : ''}" data-admin-tab="overview">📊 總覽報表</button>
+        <button type="button" class="${adminTab === 'assignments' ? 'active' : ''}" data-admin-tab="assignments">📌 功課任務派發（${activeAsgCount}）</button>
         <button type="button" class="${adminTab === 'quizzes' ? 'active' : ''}" data-admin-tab="quizzes">📝 測驗與作答紀錄</button>
-        <button type="button" class="${adminTab === 'logs' ? 'active' : ''}" data-admin-tab="logs">🕒 學生瀏覽明細</button>
-        <button type="button" class="${adminTab === 'accounts' ? 'active' : ''}" data-admin-tab="accounts">👥 批量管理學生帳密（${usersData.filter(u => u.role !== 'teacher').length}）</button>
+        <button type="button" class="${adminTab === 'logs' ? 'active' : ''}" data-admin-tab="logs">🕒 瀏覽明細</button>
+        <button type="button" class="${adminTab === 'accounts' ? 'active' : ''}" data-admin-tab="accounts">👥 學生帳密（${usersData.filter(u => u.role !== 'teacher').length}）</button>
       </div>
       ${body}
     `;
@@ -949,6 +1076,77 @@
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '批量建立名單帳號 →'; }
       }
+    }
+
+    if (e.target.id === 'adminCreateAssignForm') {
+      e.preventDefault();
+      const titleVal = (document.getElementById('asgTitle')?.value || '').trim();
+      if (!titleVal) { alert('請填寫任務名稱。'); return; }
+      const btn = e.target.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = '正在派發任務…'; }
+      try {
+        await window.HLAuth.apiCall('admin_create_assignment', {
+          className: document.getElementById('asgClass')?.value || 'ALL',
+          mode: document.getElementById('asgMode')?.value || 'facts',
+          topic: document.getElementById('asgTopic')?.value || 'all',
+          minPct: Number(document.getElementById('asgMinPct')?.value || 70),
+          dueDate: document.getElementById('asgDue')?.value || '',
+          title: titleVal,
+          note: (document.getElementById('asgNote')?.value || '').trim()
+        });
+        if (typeof toast === 'function') toast('已成功派發功課任務！');
+        loadAdminData(true);
+      } catch (err) {
+        alert(err.message || '派發任務失敗');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '📌 立即派發任務 →'; }
+      }
+    }
+  });
+
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const d = btn.dataset;
+
+    if (d.asgCopy) {
+      const a = ((assignData && assignData.assignments) || []).find(x => x.assignId === d.asgCopy);
+      if (!a) return;
+      const lines = [`【歷史研習室｜尚未達標名單】${a.title}（及格線 ${a.minPct}%${a.dueDate ? '，截止 ' + a.dueDate : ''}）`];
+      if ((a.missingList || []).length) {
+        lines.push(`尚未提交（${a.missingList.length}人）：` + a.missingList.map(s => `${s.className} ${s.name}(${s.username})`).join('、'));
+      }
+      if ((a.triedNotPassedList || []).length) {
+        lines.push(`已做未達標（${a.triedNotPassedList.length}人）：` + a.triedNotPassedList.map(s => `${s.className} ${s.name}(${s.bestPct}%)`).join('、'));
+      }
+      if (lines.length === 1) lines.push('全班已 100% 達標！');
+      const txt = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          if (typeof toast === 'function') toast('已複製未交／未達標名單到剪貼簿！');
+        }).catch(() => alert(txt));
+      } else {
+        alert(txt);
+      }
+      return;
+    }
+
+    if (d.asgToggle) {
+      try {
+        await window.HLAuth.apiCall('admin_update_assignment', { assignId: d.asgToggle, status: d.asgNext || 'closed' });
+        if (typeof toast === 'function') toast(d.asgNext === 'active' ? '已重新開放任務' : '已結束任務');
+        loadAdminData(true);
+      } catch (err) { alert(err.message || '更新失敗'); }
+      return;
+    }
+
+    if (d.asgDel) {
+      if (!confirm('確定刪除此功課任務？（學生既有的測驗分數紀錄仍會保留）')) return;
+      try {
+        await window.HLAuth.apiCall('admin_update_assignment', { assignId: d.asgDel, delete: true });
+        if (typeof toast === 'function') toast('已刪除任務');
+        loadAdminData(true);
+      } catch (err) { alert(err.message || '刪除失敗'); }
     }
   });
 })();

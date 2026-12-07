@@ -19,6 +19,7 @@ const SHEET_SESSIONS = 'SessionsLog';
 const SHEET_ACTIVITY = 'ActivityLog';
 const SHEET_QUIZ = 'QuizLog';
 const SHEET_SUBS = 'Submissions';
+const SHEET_ASSIGN = 'Assignments';
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時
 const MAX_HEARTBEAT_SEC = 600; // 單筆上報上限 10 分鐘，防止異常數值
 const TZ = 'Asia/Hong_Kong';
@@ -49,6 +50,11 @@ const SUBS_HEADERS = [
   'question_id', 'question_title', 'word_count', 'auto_score', 'duration_sec', 'answer_text', 'auto_feedback'
 ];
 
+const ASSIGN_HEADERS = [
+  'assign_id', 'created_at', 'class_name', 'title',
+  'mode', 'topic', 'min_pct', 'due_date', 'status', 'note', 'created_by'
+];
+
 // ============================================================================
 // 一鍵初始化試算表與預設教師帳號
 // ============================================================================
@@ -63,6 +69,7 @@ function setupSheets() {
   ensureSheet_(ss, SHEET_ACTIVITY, ACTIVITY_HEADERS, '#2c5870');
   ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
   ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
+  ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
 
   // 自動產生 TOKEN_SECRET（若尚未設定）
   const props = PropertiesService.getScriptProperties();
@@ -161,6 +168,14 @@ function doPost(e) {
         return jsonOut_(handleMyRecords_(body));
       case 'admin_quiz_stats':
         return jsonOut_(handleAdminQuizStats_(body));
+      case 'my_assignments':
+        return jsonOut_(handleMyAssignments_(body));
+      case 'admin_list_assignments':
+        return jsonOut_(handleAdminListAssignments_(body));
+      case 'admin_create_assignment':
+        return jsonOut_(handleAdminCreateAssignment_(body));
+      case 'admin_update_assignment':
+        return jsonOut_(handleAdminUpdateAssignment_(body));
       default:
         return jsonOut_({ ok: false, error: 'UNKNOWN_ACTION', message: '不支援的操作類型。' });
     }
@@ -1166,6 +1181,195 @@ function handleAdminQuizStats_(body) {
       autoFeedback: String(r.auto_feedback || '')
     }))
   };
+}
+
+// ============================================================================
+// 教師功課任務派發與自動點名核對（Assignments × QuizLog）
+// ============================================================================
+function matchAssignmentAttempt_(assignRow, quizRow) {
+  if (String(quizRow.mode || '') !== String(assignRow.mode || '')) return false;
+  const aTopic = String(assignRow.topic || 'all');
+  if (aTopic !== 'all' && String(quizRow.topic || '') !== aTopic) return false;
+  const createdMs = parseTimeMs_(assignRow.created_at);
+  const quizMs = parseTimeMs_(quizRow.timestamp);
+  if (createdMs && quizMs && quizMs < createdMs - 60000) return false;
+  return true;
+}
+
+function handleMyAssignments_(body) {
+  const auth = verifyRequestAuth_(body.token);
+  if (!auth.ok) return auth;
+  const u = auth.user;
+  const uname = String(u.username || '').trim().toLowerCase();
+  const uClass = String(u.class_name || '').trim();
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const aSheet = ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
+  const qSheet = ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+
+  const myQuizzes = readTable_(qSheet).filter(r => String(r.username || '').trim().toLowerCase() === uname);
+  const assigns = readTable_(aSheet).filter(a => {
+    if (String(a.status || 'active').toLowerCase() !== 'active') return false;
+    const c = String(a.class_name || 'ALL').trim();
+    return c === 'ALL' || c === '' || c === uClass || String(u.role || '').toLowerCase() === 'teacher';
+  });
+
+  const out = assigns.reverse().map(a => {
+    const minPct = Number(a.min_pct || 70);
+    const hits = myQuizzes.filter(q => matchAssignmentAttempt_(a, q));
+    let bestPct = null;
+    let lastAt = '';
+    hits.forEach(h => {
+      const p = Number(h.pct || 0);
+      if (bestPct === null || p > bestPct) bestPct = p;
+      if (parseTimeMs_(h.timestamp) > parseTimeMs_(lastAt)) lastAt = h.timestamp;
+    });
+    return {
+      assignId: a.assign_id,
+      createdAt: a.created_at,
+      className: a.class_name || 'ALL',
+      title: a.title,
+      mode: a.mode,
+      topic: a.topic || 'all',
+      minPct: minPct,
+      dueDate: String(a.due_date || ''),
+      note: String(a.note || ''),
+      attempts: hits.length,
+      bestPct: bestPct,
+      passed: bestPct !== null && bestPct >= minPct,
+      lastAttemptAt: lastAt
+    };
+  });
+
+  return { ok: true, assignments: out };
+}
+
+function handleAdminCreateAssignment_(body) {
+  const auth = requireTeacher_(body.token);
+  if (!auth.ok) return auth;
+
+  const className = truncate_(String(body.className || 'ALL').trim() || 'ALL', 40);
+  const title = truncate_(String(body.title || '').trim(), 120);
+  const mode = truncate_(String(body.mode || 'facts').trim(), 40);
+  const topic = truncate_(String(body.topic || 'all').trim(), 40);
+  const minPct = Math.max(0, Math.min(100, Math.round(Number(body.minPct || 70))));
+  const dueDate = truncate_(String(body.dueDate || '').trim(), 20);
+  const note = truncate_(String(body.note || '').trim(), 300);
+
+  if (!title) {
+    return { ok: false, error: 'MISSING_TITLE', message: '請填寫功課任務名稱。' };
+  }
+
+  const now = nowIso_();
+  const assignId = 'asg_' + randomHex_(6);
+
+  withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
+    sh.appendRow([
+      assignId, now, className, title, mode, topic, minPct, dueDate, 'active', note, auth.user.username || 'teacher'
+    ]);
+  });
+
+  return { ok: true, assignId: assignId, createdAt: now };
+}
+
+function handleAdminUpdateAssignment_(body) {
+  const auth = requireTeacher_(body.token);
+  if (!auth.ok) return auth;
+
+  const assignId = String(body.assignId || '').trim();
+  if (!assignId) return { ok: false, error: 'MISSING_ID', message: '缺少任務編號。' };
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
+    const values = sh.getDataRange().getValues();
+    if (values.length < 2) return { ok: false, error: 'NOT_FOUND', message: '找不到該任務。' };
+    const headers = values[0].map(h => String(h).trim());
+    const statusCol = colIdx_(headers, 'status');
+
+    for (let r = 1; r < values.length; r++) {
+      if (String(values[r][0]).trim() === assignId) {
+        if (body.delete === true) {
+          sh.deleteRow(r + 1);
+          return { ok: true, deleted: true };
+        }
+        const nextStatus = String(body.status || 'closed').trim();
+        sh.getRange(r + 1, statusCol).setValue(nextStatus);
+        return { ok: true, status: nextStatus };
+      }
+    }
+    return { ok: false, error: 'NOT_FOUND', message: '找不到該任務。' };
+  });
+}
+
+function handleAdminListAssignments_(body) {
+  const auth = requireTeacher_(body.token);
+  if (!auth.ok) return auth;
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const aSheet = ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
+  const qSheet = ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+  const uSheet = ss.getSheetByName(SHEET_USERS);
+
+  const assigns = readTable_(aSheet);
+  const quizzes = readTable_(qSheet);
+  const students = readTable_(uSheet).filter(u =>
+    String(u.role || '').toLowerCase() !== 'teacher' &&
+    String(u.status || 'active').toLowerCase() === 'active'
+  );
+
+  const classes = Array.from(new Set(students.map(u => String(u.class_name || '').trim()).filter(Boolean))).sort();
+
+  const out = assigns.reverse().map(a => {
+    const targetClass = String(a.class_name || 'ALL').trim();
+    const minPct = Number(a.min_pct || 70);
+    const targetStudents = students.filter(s => targetClass === 'ALL' || !targetClass || String(s.class_name || '').trim() === targetClass);
+
+    const passedList = [];
+    const triedNotPassedList = [];
+    const missingList = [];
+
+    targetStudents.forEach(s => {
+      const un = String(s.username || '').trim().toLowerCase();
+      const hits = quizzes.filter(q => String(q.username || '').trim().toLowerCase() === un && matchAssignmentAttempt_(a, q));
+      const label = { username: s.username, name: s.name || s.username, className: s.class_name || '' };
+      if (!hits.length) {
+        missingList.push(label);
+      } else {
+        const bestPct = Math.max.apply(null, hits.map(h => Number(h.pct || 0)));
+        label.bestPct = bestPct;
+        label.attempts = hits.length;
+        if (bestPct >= minPct) passedList.push(label);
+        else triedNotPassedList.push(label);
+      }
+    });
+
+    const total = targetStudents.length;
+    return {
+      assignId: a.assign_id,
+      createdAt: a.created_at,
+      className: targetClass || 'ALL',
+      title: a.title,
+      mode: a.mode,
+      topic: a.topic || 'all',
+      minPct: minPct,
+      dueDate: String(a.due_date || ''),
+      status: String(a.status || 'active'),
+      note: String(a.note || ''),
+      totalStudents: total,
+      passedCount: passedList.length,
+      triedNotPassedCount: triedNotPassedList.length,
+      missingCount: missingList.length,
+      passRate: total ? Math.round((passedList.length / total) * 100) : 0,
+      passedList: passedList,
+      triedNotPassedList: triedNotPassedList,
+      missingList: missingList
+    };
+  });
+
+  return { ok: true, classes: classes, assignments: out };
 }
 
 function moduleLabel_(m) {

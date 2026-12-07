@@ -1,0 +1,313 @@
+/* 歷史研習室 — 個人化學習首頁儀表板 ＋ 老師任務卡 ＋ 全站一鍵搜尋（Ctrl+K） */
+
+.hp-top-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #c6dad0;
+  background: #fff;
+  color: #173c39;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hp-top-search-btn:hover {
+  border-color: #145d4d;
+  background: #edf6f1;
+}
+
+.hp-top-search-btn kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #edf5ef;
+  border: 1px solid #cbddd2;
+  color: #3f5d57;
+}
+
+/* 個人化首頁歡迎卡 */
+.hp-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 26px;
+  background: linear-gradient(135deg, #102d3a 0%, #174943 100%);
+  color: #fff;
+  border-radius: 18px;
+  margin: 8px 0 18px;
+}
+
+.hp-welcome h1 {
+  margin: 6px 0 8px;
+  color: #fff;
+  font-size: 26px;
+  line-height: 1.3;
+}
+
+.hp-welcome p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
+  max-width: 560px;
+  line-height: 1.65;
+}
+
+.hp-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.hp-welcome-actions button.hp-cta {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #1b1304;
+  font-weight: 800;
+}
+
+.hp-welcome-actions button.hp-ghost {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+/* 老師指派功課任務區塊 */
+.hp-assign-box {
+  background: #fff;
+  border: 1px solid #c9d4f2;
+  border-left: 5px solid #4338ca;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 3px 12px rgba(67, 56, 202, 0.06);
+}
+
+.hp-assign-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hp-assign-head h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #1e1b4b;
+}
+
+.hp-assign-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hp-assign-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #dde3f5;
+  background: #f8f9fe;
+}
+
+.hp-assign-item.done {
+  border-color: #bbf7d0;
+  background: #f2fdf6;
+}
+
+.hp-assign-info h3 {
+  margin: 4px 0 3px;
+  font-size: 15px;
+  color: #172554;
+}
+
+/* 儀表板三聯狀態卡 */
+.hp-dash-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.hp-dash-card {
+  background: #fff;
+  border: 1px solid #d3e1d9;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hp-dash-card.warn {
+  border-color: #f2cf7e;
+  background: linear-gradient(180deg, #fffdf5 0%, #fff 50%);
+}
+
+.hp-dash-num {
+  font-size: 28px;
+  font-weight: 900;
+  color: #145d4d;
+  line-height: 1.1;
+}
+
+.hp-dash-card.warn .hp-dash-num {
+  color: #b45309;
+}
+
+/* 四大核心入口 */
+.hp-core-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.hp-core-card {
+  background: #fff;
+  border: 1px solid #d4e2da;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: all 0.15s ease;
+}
+
+.hp-core-card:hover {
+  border-color: #145d4d;
+  background: #f4faf7;
+  transform: translateY(-1px);
+}
+
+.hp-core-card h3 {
+  margin: 4px 0 6px;
+  font-size: 16.5px;
+  color: #14322e;
+}
+
+.hp-core-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #4a6660;
+  line-height: 1.55;
+}
+
+/* 全站搜尋彈窗 */
+.hp-search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(16, 45, 58, 0.55);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 7vh 16px 16px;
+}
+
+.hp-search-backdrop.hidden {
+  display: none !important;
+}
+
+.hp-search-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: 82vh;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(10, 30, 40, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hp-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e1ebe5;
+  background: #f7fbf9;
+}
+
+.hp-search-bar input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  color: #122c29;
+  outline: none;
+}
+
+.hp-search-results {
+  overflow-y: auto;
+  padding: 12px 16px 18px;
+}
+
+.hp-sr-group {
+  margin-bottom: 14px;
+}
+
+.hp-sr-group h4 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #4c6962;
+  letter-spacing: 0.04em;
+}
+
+.hp-sr-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid #e2ece6;
+  background: #fff;
+  color: #142f2c;
+  cursor: pointer;
+}
+
+.hp-sr-item:hover {
+  border-color: #145d4d;
+  background: #eff7f3;
+}
+
+.hp-sr-item b {
+  display: block;
+  font-size: 14px;
+}
+
+.hp-sr-item small {
+  color: #54706a;
+  font-size: 12px;
+}
+
+@media (max-width: 820px) {
+  .hp-dash-grid { grid-template-columns: 1fr; }
+  .hp-core-grid { grid-template-columns: 1fr; }
+  .hp-top-search-btn kbd { display: none; }
+}
