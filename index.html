@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./mindmaps.css">
   <link rel="stylesheet" href="./timeline-pro.css">
   <link rel="stylesheet" href="./answer-pro.css">
+  <link rel="stylesheet" href="./drill-pro.css">
   <link rel="stylesheet" href="./teacher-admin.css">
   <link rel="stylesheet" href="./mobile-app.css">
 </head>
@@ -44,21 +45,16 @@
       <div class="brand"><span class="seal">史</span>歷史研習室<small>HKDSE HISTORY LAB</small></div>
       <nav class="nav" aria-label="主選單">
         <button data-nav="admin" class="teacher-only hidden"><span>管</span>教師後台</button>
-        <button data-nav="revision"><span>測</span>自主溫習室</button>
-        <button data-nav="trainer"><span>練</span>範文練習室</button>
-        <button data-nav="facts"><span>用</span>史實多用途卡</button>
-        <button data-nav="timeline"><span>時</span>歷史時序表</button>
+        <button data-nav="home"><span>首</span>學習首頁</button>
+        <button data-nav="study"><span>習</span>課題溫習室</button>
         <button data-nav="mindmaps"><span>圖</span>課題腦圖</button>
-        <button data-nav="study"><span>新</span>課題溫習室</button>
-        <button data-nav="home"><span>01</span>學習首頁</button>
-        <button data-nav="bank"><span>02</span>歷年題庫</button>
-        <button data-nav="trends"><span>03</span>命題趨勢</button>
-        <button data-nav="dbq"><span>04</span>資料回應題教學</button>
-        <button data-nav="essay"><span>05</span>論述題教學</button>
-        <button data-nav="skills"><span>06</span>答題技巧速覽</button>
-        <button data-nav="practice"><span>07</span>練習與回顧</button>
+        <button data-nav="timeline"><span>時</span>歷史時序表</button>
+        <button data-nav="drill"><span>練</span>互動特訓</button>
+        <button data-nav="bank"><span>題</span>歷年題庫</button>
+        <button data-nav="skills"><span>技</span>答題技巧指南</button>
+        <button data-nav="records"><span>錄</span>我的作答紀錄</button>
       </nav>
-      <div class="sidefoot">2012 — 2026<br>讀懂題目・用證據立論<br>根據答題教材、七份課題筆記及課題腦圖編製</div>
+      <div class="sidefoot">2012 — 2026<br>讀懂題目・用證據立論<br>校本筆記・腦圖・時序・即時計分特訓</div>
     </aside>
     <main class="main">
       <div class="classbar">
@@ -67,7 +63,7 @@
       </div>
       <div class="topline">
         <span>香港中學文憑試 · 歷史科</span>
-        <span>自主學習 / 題庫研習 / 腦圖總覽 / 論證練習</span>
+        <span>課題溫習 / 腦圖時序 / 即時計分特訓 / 考場實戰範文</span>
       </div>
       <div id="app" aria-live="polite">
         <h1>正在準備歷史研習室…</h1>
@@ -84,6 +80,7 @@
   <script src="./mindmaps.js"></script>
   <script src="./timeline-pro.js"></script>
   <script src="./answer-pro.js"></script>
+  <script src="./drill-pro.js"></script>
   <script src="./auth-tracker.js"></script>
   <script src="./teacher-admin.js"></script>
   <script src="./mobile-bridge.js"></script>

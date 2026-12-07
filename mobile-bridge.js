@@ -26,21 +26,21 @@
   tabBar.className = 'mobile-tabbar noprint';
   tabBar.setAttribute('aria-label', '手機快速導覽列');
   tabBar.innerHTML = `
-    <button type="button" data-mtab="home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>
-      <span>首頁</span>
+    <button type="button" data-mtab="study">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <span>課題筆記</span>
     </button>
-    <button type="button" data-mtab="revision">
+    <button type="button" data-mtab="drill">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-      <span>自主溫習</span>
+      <span>互動特訓</span>
     </button>
     <button type="button" data-mtab="bank">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       <span>歷年題庫</span>
     </button>
-    <button type="button" data-mtab="study">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-      <span>課題筆記</span>
+    <button type="button" data-mtab="records">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
+      <span>作答紀錄</span>
     </button>
     <button type="button" data-mtab="more" id="mobileMoreBtn">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -59,25 +59,21 @@
         <h3>歷史研習室 · 全部功能</h3>
         <button type="button" class="mobile-sheet-close" id="closeMobileSheet">關閉</button>
       </div>
-      <div class="mobile-sheet-group">核心溫習與實戰訓練</div>
+      <div class="mobile-sheet-group">知識溫習（三大核心）</div>
       <div class="mobile-sheet-grid">
         <button type="button" data-mgo="admin" class="teacher-only hidden"><span class="mobile-sheet-badge">管</span>教師後台</button>
-        <button type="button" data-mgo="revision"><span class="mobile-sheet-badge">測</span>自主溫習室</button>
-        <button type="button" data-mgo="trainer"><span class="mobile-sheet-badge">練</span>範文練習室</button>
-        <button type="button" data-mgo="facts"><span class="mobile-sheet-badge">用</span>史實多用途卡</button>
-        <button type="button" data-mgo="timeline"><span class="mobile-sheet-badge">時</span>歷史時序表</button>
+        <button type="button" data-mgo="home"><span class="mobile-sheet-badge">首</span>學習首頁</button>
+        <button type="button" data-mgo="study"><span class="mobile-sheet-badge">習</span>課題溫習室</button>
         <button type="button" data-mgo="mindmaps"><span class="mobile-sheet-badge">圖</span>課題腦圖</button>
-        <button type="button" data-mgo="study"><span class="mobile-sheet-badge">新</span>課題溫習室</button>
-        <button type="button" data-mgo="practice"><span class="mobile-sheet-badge">07</span>練習與回顧</button>
+        <button type="button" data-mgo="timeline"><span class="mobile-sheet-badge">時</span>歷史時序表</button>
       </div>
-      <div class="mobile-sheet-group">歷年試題與答題教學</div>
+      <div class="mobile-sheet-group">即時計分特訓與實戰題庫</div>
       <div class="mobile-sheet-grid">
-        <button type="button" data-mgo="home"><span class="mobile-sheet-badge">01</span>學習首頁</button>
-        <button type="button" data-mgo="bank"><span class="mobile-sheet-badge">02</span>歷年題庫</button>
-        <button type="button" data-mgo="trends"><span class="mobile-sheet-badge">03</span>命題趨勢</button>
-        <button type="button" data-mgo="dbq"><span class="mobile-sheet-badge">04</span>資料回應題教學</button>
-        <button type="button" data-mgo="essay"><span class="mobile-sheet-badge">05</span>論述題教學</button>
-        <button type="button" data-mgo="skills"><span class="mobile-sheet-badge">06</span>答題技巧速覽</button>
+        <button type="button" data-mgo="drill"><span class="mobile-sheet-badge">練</span>互動特訓</button>
+        <button type="button" data-mgo="bank"><span class="mobile-sheet-badge">題</span>歷年題庫</button>
+        <button type="button" data-mgo="skills"><span class="mobile-sheet-badge">技</span>答題技巧指南</button>
+        <button type="button" data-mgo="records"><span class="mobile-sheet-badge">錄</span>我的作答紀錄</button>
+        <button type="button" data-mgo="trends"><span class="mobile-sheet-badge">趨</span>命題趨勢</button>
       </div>
       <div class="mobile-sheet-actions" id="mobileSheetActions"></div>
     </section>
@@ -199,8 +195,8 @@
 
   function syncMobileUI() {
     const cur = getCurrentView();
-    const mappedTab = cur === 'detail' ? 'bank' : cur;
-    const primaryTabs = new Set(['home', 'revision', 'bank', 'study']);
+    const mappedTab = cur === 'detail' ? 'bank' : cur === 'practice' ? 'records' : (cur === 'dbq' || cur === 'essay') ? 'skills' : cur;
+    const primaryTabs = new Set(['study', 'drill', 'bank', 'records']);
     tabBar.querySelectorAll('button[data-mtab]').forEach(btn => {
       const key = btn.dataset.mtab;
       if (key === 'more') {
@@ -330,7 +326,7 @@
     if (!handledInitialShortcut) {
       handledInitialShortcut = true;
       const tabParam = new URLSearchParams(location.search).get('tab');
-      if (tabParam && ['revision', 'bank', 'study', 'mindmaps', 'trainer', 'facts', 'timeline', 'practice'].includes(tabParam)) {
+      if (tabParam && ['drill', 'records', 'bank', 'study', 'mindmaps', 'timeline', 'skills', 'trends', 'practice', 'revision'].includes(tabParam)) {
         navigateToModule(tabParam);
         return;
       }
