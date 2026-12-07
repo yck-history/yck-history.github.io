@@ -2,33 +2,8 @@
 (function () {
   'use strict';
 
+  // 註：香港史（01）及中國現代化（02）腦圖目前暫時下架進行校本審訂，待修訂及加密／私人託管後再開放。
   const MM_TOPICS = [
-    {
-      key: '01',
-      code: '課題 1',
-      title: '香港史',
-      match: /香港/,
-      fallbackIndex: 0,
-      maps: [
-        { id: '01-p1', part: 1, title: '政治行政轉變與華人地位', full: './mindmaps/01-p1.webp', thumb: './mindmaps/thumbs/01-p1.webp' },
-        { id: '01-p2', part: 2, title: '經濟轉型都市化與人口互動', full: './mindmaps/01-p2.webp', thumb: './mindmaps/thumbs/01-p2.webp' },
-        { id: '01-p3', part: 3, title: '中外文化共存共融與本地承傳', full: './mindmaps/01-p3.webp', thumb: './mindmaps/thumbs/01-p3.webp' },
-        { id: '01-p4', part: 4, title: '中港關係亞太角色與中國因素推論', full: './mindmaps/01-p4.webp', thumb: './mindmaps/thumbs/01-p4.webp' }
-      ]
-    },
-    {
-      key: '02',
-      code: '課題 2',
-      title: '中國現代化',
-      match: /中國/,
-      fallbackIndex: 1,
-      maps: [
-        { id: '02-p1', part: 1, title: '晚清改革辛亥與五四比較', full: './mindmaps/02-p1.webp', thumb: './mindmaps/thumbs/02-p1.webp' },
-        { id: '02-p2', part: 2, title: '南京十年成效與中共勝因推論', full: './mindmaps/02-p2.webp', thumb: './mindmaps/thumbs/02-p2.webp' },
-        { id: '02-p3', part: 3, title: '毛時代政制與現代化成敗分析', full: './mindmaps/02-p3.webp', thumb: './mindmaps/thumbs/02-p3.webp' },
-        { id: '02-p4', part: 4, title: '鄧時代改革開放外交與領袖比較', full: './mindmaps/02-p4.webp', thumb: './mindmaps/thumbs/02-p4.webp' }
-      ]
-    },
     {
       key: '03',
       code: '課題 3',
@@ -121,13 +96,7 @@
 
   function findMindMapTopicForStudyTopic(studyTopic) {
     if (!studyTopic) return null;
-    const byName = MM_TOPICS.find(t => t.match.test(studyTopic.title || ''));
-    if (byName) return byName;
-    if (typeof D !== 'undefined' && D && Array.isArray(D.studyTopics)) {
-      const idx = D.studyTopics.indexOf(studyTopic);
-      if (idx >= 0 && MM_TOPICS[idx]) return MM_TOPICS[idx];
-    }
-    return null;
+    return MM_TOPICS.find(t => t.match.test(studyTopic.title || '')) || null;
   }
 
   function filteredMaps() {
@@ -192,20 +161,20 @@
       pageTitle +
       `<section class="mm-hero">
         <div>
-          <span class="tag teal">全套 7 大課題 · 特大字版</span>
+          <span class="tag teal">${MM_TOPICS.length} 大課題 · 特大字版</span>
           <h2>先看全景架構，再落筆扣題論證。</h2>
-          <p>收錄全套 25 張 HKDSE 歷史科溫習腦圖，涵蓋香港史、中國、日本、兩次大戰、冷戰、歐洲統合及社會文化協作。點擊圖片即可開啟全螢幕檢視，支援放大縮小、拖曳移動、左右切換與列印。</p>
+          <p>現已開放 ${ALL_MAPS.length} 張 HKDSE 歷史科溫習腦圖（日本現代化、兩次大戰、冷戰、歐洲統合及社會文化協作）。點擊圖片即可開啟全螢幕檢視，支援放大縮小、拖曳移動、左右切換與列印。</p>
         </div>
         <div class="mm-hero-stat">
           <b>${ALL_MAPS.length}</b>
-          <small>張高清腦圖 · 7 大課題</small>
+          <small>張高清腦圖 · ${MM_TOPICS.length} 大課題</small>
         </div>
       </section>
       <div class="mm-filter-bar noprint">
         <div class="mm-topic-pills" role="group" aria-label="按課題篩選腦圖">${topicButtons}</div>
         <div class="mm-search-row">
           <label class="sr" for="mmSearch">搜尋腦圖標題或課題</label>
-          <input id="mmSearch" value="${safeEsc(mmQuery)}" placeholder="搜尋腦圖關鍵字，例如：五四、冷戰、集體安全、中港關係…">
+          <input id="mmSearch" value="${safeEsc(mmQuery)}" placeholder="搜尋腦圖關鍵字，例如：冷戰、集體安全、日本、歐洲統合…">
           <button type="button" data-mm-reset="1">重設</button>
         </div>
       </div>
@@ -238,7 +207,7 @@
     studyHome = function () {
       return (
         `<div class="actions noprint" style="margin-bottom:10px">` +
-        `<button type="button" class="primary" data-mm-go-topic="all">瀏覽全套 25 張課題腦圖 →</button>` +
+        `<button type="button" class="primary" data-mm-go-topic="all">瀏覽 ${ALL_MAPS.length} 張課題腦圖 →</button>` +
         `</div>` +
         prevStudyHome.apply(this, arguments)
       );
@@ -286,9 +255,9 @@
       const card = `
         <section class="mm-home-card noprint">
           <div>
-            <span class="tag teal">新增 · 25 張高清腦圖</span>
+            <span class="tag teal">${ALL_MAPS.length} 張高清腦圖</span>
             <h3>課題溫習腦圖總覽</h3>
-            <p>涵蓋七大課題完整脈絡與奪星推論，支援全螢幕縮放與離線閱讀。</p>
+            <p>涵蓋核心課題脈絡與奪星推論，支援全螢幕縮放與離線閱讀。</p>
           </div>
           <button type="button" class="primary" data-mm-go-topic="all">開啟課題腦圖 →</button>
         </section>
