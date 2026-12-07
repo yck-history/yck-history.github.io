@@ -157,12 +157,14 @@
 
     const defaultLabels = {
       home: '學習首頁',
+      drill: '互動特訓（即時計分）',
+      records: '我的作答紀錄',
       bank: '歷年題庫列表',
       trends: '命題趨勢分析',
       dbq: '資料回應題教學目錄',
       essay: '論述題教學目錄',
-      skills: '答題技巧速覽',
-      practice: '練習與回顧',
+      skills: '答題技巧指南',
+      practice: '我的作答紀錄',
       study: '課題溫習室目錄',
       timeline: '歷史時序表',
       mindmaps: '課題腦圖總覽',

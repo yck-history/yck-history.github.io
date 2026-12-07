@@ -17,6 +17,8 @@
 const SHEET_USERS = 'Users';
 const SHEET_SESSIONS = 'SessionsLog';
 const SHEET_ACTIVITY = 'ActivityLog';
+const SHEET_QUIZ = 'QuizLog';
+const SHEET_SUBS = 'Submissions';
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時
 const MAX_HEARTBEAT_SEC = 600; // 單筆上報上限 10 分鐘，防止異常數值
 const TZ = 'Asia/Hong_Kong';
@@ -37,6 +39,16 @@ const ACTIVITY_HEADERS = [
   'module', 'item_id', 'item_title', 'duration_sec'
 ];
 
+const QUIZ_HEADERS = [
+  'record_id', 'timestamp', 'username', 'name', 'class_name',
+  'mode', 'topic', 'score', 'total', 'pct', 'duration_sec', 'wrong_summary'
+];
+
+const SUBS_HEADERS = [
+  'sub_id', 'timestamp', 'username', 'name', 'class_name',
+  'question_id', 'question_title', 'word_count', 'auto_score', 'duration_sec', 'answer_text', 'auto_feedback'
+];
+
 // ============================================================================
 // 一鍵初始化試算表與預設教師帳號
 // ============================================================================
@@ -49,6 +61,8 @@ function setupSheets() {
   ensureSheet_(ss, SHEET_USERS, USERS_HEADERS, '#102d3a');
   ensureSheet_(ss, SHEET_SESSIONS, SESSIONS_HEADERS, '#167466');
   ensureSheet_(ss, SHEET_ACTIVITY, ACTIVITY_HEADERS, '#2c5870');
+  ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+  ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
 
   // 自動產生 TOKEN_SECRET（若尚未設定）
   const props = PropertiesService.getScriptProperties();
@@ -139,6 +153,14 @@ function doPost(e) {
         return jsonOut_(handleAdminDeleteUsers_(body));
       case 'admin_stats':
         return jsonOut_(handleAdminStats_(body));
+      case 'submit_quiz':
+        return jsonOut_(handleSubmitQuiz_(body));
+      case 'submit_answer':
+        return jsonOut_(handleSubmitAnswer_(body));
+      case 'my_records':
+        return jsonOut_(handleMyRecords_(body));
+      case 'admin_quiz_stats':
+        return jsonOut_(handleAdminQuizStats_(body));
       default:
         return jsonOut_({ ok: false, error: 'UNKNOWN_ACTION', message: '不支援的操作類型。' });
     }
@@ -889,9 +911,268 @@ function withLock_(fn) {
   }
 }
 
+// ============================================================================
+// 自動計分測驗紀錄（QuizLog）與題庫作答提交（Submissions）
+// ============================================================================
+function handleSubmitQuiz_(body) {
+  const auth = verifyRequestAuth_(body.token);
+  if (!auth.ok) return auth;
+  const u = auth.user;
+
+  const mode = truncate_(String(body.mode || '').trim(), 40);
+  const topic = truncate_(String(body.topic || 'all').trim(), 40);
+  const score = Math.max(0, Math.min(100, Number(body.score || 0)));
+  const total = Math.max(1, Math.min(100, Number(body.total || 1)));
+  const pct = Math.round((score / total) * 100);
+  const durationSec = Math.max(0, Math.min(7200, Math.round(Number(body.durationSec || 0))));
+  const wrongSummary = truncate_(String(body.wrongSummary || '').trim(), 600);
+  const now = nowIso_();
+  const recId = 'qz_' + randomHex_(8);
+
+  withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+    sh.appendRow([
+      recId, now, u.username, u.name || '', u.class_name || '',
+      mode, topic, score, total, pct, durationSec, wrongSummary
+    ]);
+  });
+
+  return { ok: true, recordId: recId, timestamp: now, pct: pct };
+}
+
+function handleSubmitAnswer_(body) {
+  const auth = verifyRequestAuth_(body.token);
+  if (!auth.ok) return auth;
+  const u = auth.user;
+
+  const questionId = truncate_(String(body.questionId || '').trim(), 60);
+  const questionTitle = truncate_(String(body.questionTitle || '').trim(), 160);
+  const answerText = truncate_(String(body.answerText || '').trim(), 12000);
+  if (!questionId || !answerText) {
+    return { ok: false, error: 'EMPTY_ANSWER', message: '請先輸入作答內容再提交。' };
+  }
+  const wordCount = Math.max(0, Math.round(Number(body.wordCount || answerText.replace(/\s+/g, '').length)));
+  const autoScore = Math.max(0, Math.min(100, Math.round(Number(body.autoScore || 0))));
+  const durationSec = Math.max(0, Math.min(10800, Math.round(Number(body.durationSec || 0))));
+  const autoFeedback = truncate_(String(body.autoFeedback || '').trim(), 500);
+  const now = nowIso_();
+  const subId = 'sub_' + randomHex_(8);
+
+  withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
+    sh.appendRow([
+      subId, now, u.username, u.name || '', u.class_name || '',
+      questionId, questionTitle, wordCount, autoScore, durationSec, answerText, autoFeedback
+    ]);
+  });
+
+  return { ok: true, subId: subId, timestamp: now };
+}
+
+function handleMyRecords_(body) {
+  const auth = verifyRequestAuth_(body.token);
+  if (!auth.ok) return auth;
+  const uname = String(auth.user.username || '').trim().toLowerCase();
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const qSheet = ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+  const sSheet = ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
+
+  const quizzes = readTable_(qSheet)
+    .filter(r => String(r.username || '').trim().toLowerCase() === uname)
+    .map(r => ({
+      recordId: r.record_id,
+      timestamp: r.timestamp,
+      mode: r.mode,
+      topic: r.topic,
+      score: Number(r.score || 0),
+      total: Number(r.total || 0),
+      pct: Number(r.pct || 0),
+      durationSec: Number(r.duration_sec || 0),
+      wrongSummary: String(r.wrong_summary || '')
+    }))
+    .reverse()
+    .slice(0, 100);
+
+  const submissions = readTable_(sSheet)
+    .filter(r => String(r.username || '').trim().toLowerCase() === uname)
+    .map(r => ({
+      subId: r.sub_id,
+      timestamp: r.timestamp,
+      questionId: r.question_id,
+      questionTitle: r.question_title,
+      wordCount: Number(r.word_count || 0),
+      autoScore: Number(r.auto_score || 0),
+      durationSec: Number(r.duration_sec || 0),
+      answerText: String(r.answer_text || ''),
+      autoFeedback: String(r.auto_feedback || '')
+    }))
+    .reverse()
+    .slice(0, 60);
+
+  return { ok: true, quizzes: quizzes, submissions: submissions };
+}
+
+function handleAdminQuizStats_(body) {
+  const auth = requireTeacher_(body.token);
+  if (!auth.ok) return auth;
+
+  const days = Math.max(1, Math.min(365, Number(body.days || 30)));
+  const classFilter = String(body.className || '').trim();
+  const userFilter = String(body.username || '').trim().toLowerCase();
+  const cutoff = Date.now() - days * 86400000;
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const qSheet = ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+  const sSheet = ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
+  const users = readTable_(ss.getSheetByName(SHEET_USERS));
+
+  const filterRow = function (r) {
+    const t = parseTimeMs_(r.timestamp);
+    if (t && t < cutoff) return false;
+    if (classFilter && String(r.class_name || '') !== classFilter) return false;
+    if (userFilter && String(r.username || '').toLowerCase() !== userFilter) return false;
+    return true;
+  };
+
+  const quizzes = readTable_(qSheet).filter(filterRow);
+  const submissions = readTable_(sSheet).filter(filterRow);
+
+  const perUser = {};
+  const topicAgg = {};
+  let pctSum = 0;
+
+  quizzes.forEach(function (r) {
+    const un = String(r.username || '');
+    const pct = Number(r.pct || 0);
+    pctSum += pct;
+    if (!perUser[un]) {
+      perUser[un] = {
+        username: un,
+        name: r.name || '',
+        className: r.class_name || '',
+        quizCount: 0,
+        pctTotal: 0,
+        subCount: 0,
+        lastActive: r.timestamp || '',
+        topicPcts: {}
+      };
+    }
+    const u = perUser[un];
+    u.quizCount += 1;
+    u.pctTotal += pct;
+    if (parseTimeMs_(r.timestamp) > parseTimeMs_(u.lastActive)) u.lastActive = r.timestamp;
+    const tp = String(r.topic || 'all');
+    if (!u.topicPcts[tp]) u.topicPcts[tp] = { sum: 0, cnt: 0 };
+    u.topicPcts[tp].sum += pct;
+    u.topicPcts[tp].cnt += 1;
+
+    if (!topicAgg[tp]) topicAgg[tp] = { topic: tp, count: 0, pctSum: 0 };
+    topicAgg[tp].count += 1;
+    topicAgg[tp].pctSum += pct;
+  });
+
+  submissions.forEach(function (r) {
+    const un = String(r.username || '');
+    if (!perUser[un]) {
+      perUser[un] = {
+        username: un,
+        name: r.name || '',
+        className: r.class_name || '',
+        quizCount: 0,
+        pctTotal: 0,
+        subCount: 0,
+        lastActive: r.timestamp || '',
+        topicPcts: {}
+      };
+    }
+    perUser[un].subCount += 1;
+    if (parseTimeMs_(r.timestamp) > parseTimeMs_(perUser[un].lastActive)) {
+      perUser[un].lastActive = r.timestamp;
+    }
+  });
+
+  const studentRows = Object.keys(perUser).map(function (k) {
+    const u = perUser[k];
+    let weakestTopic = '';
+    let weakestAvg = 101;
+    Object.keys(u.topicPcts).forEach(function (tp) {
+      if (tp === 'all') return;
+      const avg = Math.round(u.topicPcts[tp].sum / u.topicPcts[tp].cnt);
+      if (avg < weakestAvg) {
+        weakestAvg = avg;
+        weakestTopic = tp;
+      }
+    });
+    return {
+      username: u.username,
+      name: u.name,
+      className: u.className,
+      quizCount: u.quizCount,
+      avgPct: u.quizCount ? Math.round(u.pctTotal / u.quizCount) : null,
+      subCount: u.subCount,
+      weakestTopic: weakestTopic ? (weakestTopic + ' (' + weakestAvg + '%)') : '—',
+      lastActive: u.lastActive
+    };
+  }).sort(function (a, b) {
+    return (b.quizCount + b.subCount) - (a.quizCount + a.subCount);
+  });
+
+  const classes = Array.from(new Set(users.filter(u => String(u.role) !== 'teacher' && u.class_name).map(u => String(u.class_name)))).sort();
+
+  return {
+    ok: true,
+    summary: {
+      totalQuizzes: quizzes.length,
+      avgPct: quizzes.length ? Math.round(pctSum / quizzes.length) : 0,
+      totalSubmissions: submissions.length,
+      activeStudents: Object.keys(perUser).length
+    },
+    classes: classes,
+    topics: Object.keys(topicAgg).map(k => ({
+      topic: k,
+      count: topicAgg[k].count,
+      avgPct: Math.round(topicAgg[k].pctSum / topicAgg[k].count)
+    })).sort((a, b) => a.avgPct - b.avgPct),
+    students: studentRows,
+    recentQuizzes: quizzes.slice(-80).reverse().map(r => ({
+      recordId: r.record_id,
+      timestamp: r.timestamp,
+      username: r.username,
+      name: r.name,
+      className: r.class_name,
+      mode: r.mode,
+      topic: r.topic,
+      score: Number(r.score || 0),
+      total: Number(r.total || 0),
+      pct: Number(r.pct || 0),
+      durationSec: Number(r.duration_sec || 0),
+      wrongSummary: String(r.wrong_summary || '')
+    })),
+    recentSubmissions: submissions.slice(-60).reverse().map(r => ({
+      subId: r.sub_id,
+      timestamp: r.timestamp,
+      username: r.username,
+      name: r.name,
+      className: r.class_name,
+      questionId: r.question_id,
+      questionTitle: r.question_title,
+      wordCount: Number(r.word_count || 0),
+      autoScore: Number(r.auto_score || 0),
+      durationSec: Number(r.duration_sec || 0),
+      answerText: String(r.answer_text || ''),
+      autoFeedback: String(r.auto_feedback || '')
+    }))
+  };
+}
+
 function moduleLabel_(m) {
   const map = {
     home: '學習首頁',
+    drill: '互動特訓',
+    records: '我的作答紀錄',
     revision: '自主溫習室',
     trainer: '範文練習室',
     facts: '史實多用途卡',
@@ -903,8 +1184,8 @@ function moduleLabel_(m) {
     trends: '命題趨勢',
     dbq: '資料回應題教學',
     essay: '論述題教學',
-    skills: '答題技巧速覽',
-    practice: '練習與回顧',
+    skills: '答題技巧指南',
+    practice: '我的作答紀錄',
     admin: '教師後台'
   };
   return map[m] || m;

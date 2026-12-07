@@ -4,6 +4,8 @@
 
   const MODULE_LABELS = {
     home: '學習首頁',
+    drill: '互動特訓',
+    records: '我的作答紀錄',
     revision: '自主溫習室',
     trainer: '範文練習室',
     facts: '史實多用途卡',
@@ -15,11 +17,29 @@
     trends: '命題趨勢',
     dbq: '資料回應題教學',
     essay: '論述題教學',
-    skills: '答題技巧速覽',
-    practice: '練習與回顧'
+    skills: '答題技巧指南',
+    practice: '我的作答紀錄'
   };
 
-  let adminTab = 'overview'; // overview | logs | accounts
+  const DRILL_MODE_LABELS = {
+    facts: '史實快閃配對',
+    explain: '敘事→解釋辨析',
+    evidence: '選材對題判別',
+    sort: '年代先後排序'
+  };
+
+  const DRILL_TOPIC_LABELS = {
+    all: '綜合全部',
+    hk: '香港',
+    china: '中國現代化',
+    japan: '日本現代化',
+    wars: '兩次世界大戰',
+    peace: '戰後衝突與和平',
+    europe: '歐洲經濟統合',
+    cooperation: '社會文化協作'
+  };
+
+  let adminTab = 'overview'; // overview | quizzes | logs | accounts
   let adminDays = 7;
   let adminClass = '';
   let adminUserFilter = '';
@@ -29,6 +49,8 @@
   let adminError = '';
 
   let statsData = null;
+  let quizStatsData = null;
+  let quizStatsNotice = '';
   let usersData = [];
   let selectedUsers = new Set();
   let lastIssuedCreds = []; // 新建或重設後的帳密清單，供即時匯出／列印
@@ -111,16 +133,30 @@
     if (typeof render === 'function' && view === 'admin') render();
 
     try {
-      const [st, us] = await Promise.all([
+      const [st, us, qz] = await Promise.all([
         window.HLAuth.apiCall('admin_stats', {
           days: adminDays,
           className: adminClass,
           username: adminUserFilter
         }),
-        window.HLAuth.apiCall('admin_list_users', {})
+        window.HLAuth.apiCall('admin_list_users', {}),
+        window.HLAuth.apiCall('admin_quiz_stats', {
+          days: Math.max(adminDays, 30),
+          className: adminClass,
+          username: adminUserFilter
+        }).catch(err => ({ __err: err }))
       ]);
       statsData = st;
       usersData = us.users || [];
+      if (qz && qz.__err) {
+        quizStatsData = null;
+        quizStatsNotice = (qz.__err.code === 'UNKNOWN_ACTION')
+          ? '尚未啟用雲端測驗紀錄：請將新版 backend/google-apps-script/Code.gs 貼回 Apps Script 並「管理部署作業 → 更新版本」一次即可自動啟用！'
+          : (qz.__err.message || '暫未能讀取測驗紀錄');
+      } else {
+        quizStatsData = qz;
+        quizStatsNotice = '';
+      }
     } catch (err) {
       adminError = err && err.message ? err.message : '無法讀取教師後台資料，請檢查網路或後端部署狀態。';
     } finally {
@@ -440,6 +476,118 @@
     `;
   }
 
+  function renderQuizzesTab() {
+    if (quizStatsNotice) {
+      return `<div class="notice" role="alert"><b>雲端測驗紀錄提示：</b>${safeEsc(quizStatsNotice)}</div>`;
+    }
+    if (!quizStatsData) {
+      return adminLoading
+        ? '<div class="empty">正在從 Google 試算表載入測驗與作答紀錄…</div>'
+        : '<div class="empty">暫無資料，請按右上角「重新整理數據」。</div>';
+    }
+
+    const s = quizStatsData.summary || {};
+    const students = quizStatsData.students || [];
+    const topics = quizStatsData.topics || [];
+    const recentQ = quizStatsData.recentQuizzes || [];
+    const recentS = quizStatsData.recentSubmissions || [];
+    const classes = quizStatsData.classes || [];
+
+    return `
+      <div class="admin-kpi">
+        <div class="stat"><b>${s.totalQuizzes || 0}</b><small>自動計分測驗總次數</small></div>
+        <div class="stat"><b>${s.totalQuizzes ? (s.avgPct || 0) + '%' : '—'}</b><small>全班平均正確率</small></div>
+        <div class="stat"><b>${s.totalSubmissions || 0}</b><small>已提交題庫作答數</small></div>
+        <div class="stat"><b>${s.activeStudents || 0}</b><small>參與練習學生人數</small></div>
+      </div>
+
+      <div class="admin-filter-row noprint">
+        <label>篩選班別
+          <select id="adminClassFilter">
+            <option value="">全部班別</option>
+            ${classes.map(c => `<option value="${safeEsc(c)}" ${adminClass === c ? 'selected' : ''}>${safeEsc(c)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="actions" style="margin:0">
+          <button type="button" data-admin-action="export-quizzes">⬇️ 匯出測驗成績 CSV</button>
+          <button type="button" data-admin-action="export-submissions">⬇️ 匯出題庫作答 CSV</button>
+        </div>
+      </div>
+
+      ${topics.length ? `<section class="card" style="margin-bottom:16px">
+        <h3 style="margin-top:0">全班各課題正確率排行（由弱至強，方便針對性重教）</h3>
+        <div class="dp-topic-bars">
+          ${topics.map(t => `<div class="dp-tbar-row">
+            <strong>${safeEsc(DRILL_TOPIC_LABELS[t.topic] || t.topic)}</strong>
+            <div class="dp-tbar-track"><div class="dp-tbar-fill ${t.avgPct < 70 ? 'weak' : ''}" style="width:${t.avgPct}%"></div></div>
+            <span><b>${t.avgPct}%</b> <small class="muted">(${t.count}次)</small></span>
+            <span></span>
+          </div>`).join('')}
+        </div>
+      </section>` : ''}
+
+      <section class="card" style="margin-bottom:16px">
+        <h3 style="margin-top:0">各學生練習表現摘要（近 ${Math.max(adminDays, 30)} 日）</h3>
+        <div class="scroll">
+          <table class="admin-table">
+            <thead><tr><th>班別</th><th>帳號</th><th>姓名</th><th>測驗次數</th><th>平均正確率</th><th>題庫提交</th><th>較弱課題</th><th>最後練習</th></tr></thead>
+            <tbody>
+              ${students.length ? students.map(u => `<tr>
+                <td>${safeEsc(u.className || '—')}</td>
+                <td><code>${safeEsc(u.username)}</code></td>
+                <td><b>${safeEsc(u.name || '—')}</b></td>
+                <td>${u.quizCount}</td>
+                <td>${u.avgPct !== null ? `<span class="dp-pct-badge ${u.avgPct >= 80 ? 'high' : u.avgPct >= 60 ? 'mid' : 'low'}">${u.avgPct}%</span>` : '—'}</td>
+                <td>${u.subCount}</td>
+                <td class="small">${safeEsc(u.weakestTopic || '—')}</td>
+                <td class="small muted">${safeEsc(fmtTime(u.lastActive))}</td>
+              </tr>`).join('') : '<tr><td colspan="8" class="muted">此期間暫無學生練習紀錄。</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" style="margin-bottom:16px">
+        <h3 style="margin-top:0">最近互動特訓明細（最新 80 筆）</h3>
+        <div class="scroll">
+          <table class="admin-table">
+            <thead><tr><th>時間</th><th>班別／姓名</th><th>模式</th><th>課題</th><th>得分</th><th>耗時</th><th>答錯項目摘要</th></tr></thead>
+            <tbody>
+              ${recentQ.length ? recentQ.map(r => `<tr>
+                <td class="small">${safeEsc(fmtTime(r.timestamp))}</td>
+                <td>${safeEsc(r.className || '')} <b>${safeEsc(r.name || r.username)}</b> <code class="small">${safeEsc(r.username)}</code></td>
+                <td>${safeEsc(DRILL_MODE_LABELS[r.mode] || r.mode)}</td>
+                <td>${safeEsc(DRILL_TOPIC_LABELS[r.topic] || r.topic)}</td>
+                <td><span class="dp-pct-badge ${r.pct >= 80 ? 'high' : r.pct >= 60 ? 'mid' : 'low'}">${r.score}/${r.total} (${r.pct}%)</span></td>
+                <td class="small">${r.durationSec ? r.durationSec + '秒' : '—'}</td>
+                <td class="small muted">${safeEsc(r.wrongSummary || '全對 ✓')}</td>
+              </tr>`).join('') : '<tr><td colspan="7" class="muted">暫無測驗紀錄。</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3 style="margin-top:0">最近題庫作答提交與自動結構體檢（最新 60 筆）</h3>
+        ${recentS.length ? recentS.map(r => `<article style="border-bottom:1px solid #e2ebe5;padding:12px 0">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+            <div>
+              <span class="tag teal">${safeEsc(r.className || '—')} ${safeEsc(r.name || r.username)}（${safeEsc(r.username)}）</span>
+              <span class="tag">${safeEsc(r.questionId)}</span>
+              <span class="dp-pct-badge ${r.autoScore >= 80 ? 'high' : r.autoScore >= 60 ? 'mid' : 'low'}">自動體檢 ${r.autoScore}/100</span>
+              <span class="small muted">${r.wordCount} 字 · ${safeEsc(fmtTime(r.timestamp))}</span>
+            </div>
+          </div>
+          <div class="small" style="margin:6px 0"><b>題目：</b>${safeEsc(r.questionTitle)}</div>
+          ${r.autoFeedback ? `<div class="small muted" style="margin-bottom:6px"><b>自動建議：</b>${safeEsc(r.autoFeedback)}</div>` : ''}
+          <details><summary style="cursor:pointer;color:#145d4d;font-size:13px">展開學生作答全文</summary>
+            <p style="white-space:pre-wrap;background:#f8fbf9;padding:10px 12px;border-radius:8px;margin-top:6px;line-height:1.8;font-size:13.5px">${safeEsc(r.answerText)}</p>
+          </details>
+        </article>`).join('') : '<p class="muted">暫無學生提交題庫作答。</p>'}
+      </section>
+    `;
+  }
+
   function adminPage() {
     if (!window.HLAuth || !window.HLAuth.isTeacher()) {
       return '<div class="empty"><h2>無權限存取</h2><p>此頁面僅限教師管理員帳號使用。</p><button type="button" class="primary" data-nav="home">返回首頁</button></div>';
@@ -451,16 +599,18 @@
 
     const body = adminTab === 'overview'
       ? renderOverviewTab()
-      : adminTab === 'logs'
-        ? renderLogsTab()
-        : renderAccountsTab();
+      : adminTab === 'quizzes'
+        ? renderQuizzesTab()
+        : adminTab === 'logs'
+          ? renderLogsTab()
+          : renderAccountsTab();
 
     return `
       <section class="admin-head noprint">
         <div>
           <span class="tag gold">TEACHER ADMIN CONSOLE</span>
           <h2>教師後台管理中心</h2>
-          <p>批量產生／增刪學生帳密，並即時掌握全班登入紀錄、停留時間與課題／腦圖瀏覽進度。</p>
+          <p>批量產生／增刪學生帳密，並即時掌握全班登入紀錄、互動特訓成績與題庫作答提交。</p>
         </div>
         <div class="actions" style="margin:0">
           <button type="button" data-admin-action="refresh">${adminLoading ? '載入中…' : '🔄 重新整理數據'}</button>
@@ -470,6 +620,7 @@
       ${adminError ? `<div class="notice" role="alert"><b>讀取錯誤：</b>${safeEsc(adminError)}</div>` : ''}
       <div class="admin-tabs noprint">
         <button type="button" class="${adminTab === 'overview' ? 'active' : ''}" data-admin-tab="overview">📊 總覽與學生報表</button>
+        <button type="button" class="${adminTab === 'quizzes' ? 'active' : ''}" data-admin-tab="quizzes">📝 測驗與作答紀錄</button>
         <button type="button" class="${adminTab === 'logs' ? 'active' : ''}" data-admin-tab="logs">🕒 學生瀏覽明細</button>
         <button type="button" class="${adminTab === 'accounts' ? 'active' : ''}" data-admin-tab="accounts">👥 批量管理學生帳密（${usersData.filter(u => u.role !== 'teacher').length}）</button>
       </div>
@@ -616,6 +767,29 @@
           (statsData.recentActivities || [])
             .filter(a => !adminModFilter || a.module === adminModFilter)
             .map(a => [fmtTime(a.timestamp), a.className, a.username, MODULE_LABELS[a.module] || a.module, a.itemTitle || a.itemId, a.durationSec, fmtDur(a.durationSec)])
+        );
+        break;
+      case 'export-quizzes':
+        if (!quizStatsData) break;
+        downloadCsv(
+          `學生互動特訓成績-${new Date().toISOString().slice(0, 10)}.csv`,
+          ['時間', '班別', '帳號', '姓名', '模式', '課題', '得分', '滿分', '正確率(%)', '耗時(秒)', '錯題摘要'],
+          (quizStatsData.recentQuizzes || []).map(r => [
+            fmtTime(r.timestamp), r.className, r.username, r.name,
+            DRILL_MODE_LABELS[r.mode] || r.mode, DRILL_TOPIC_LABELS[r.topic] || r.topic,
+            r.score, r.total, r.pct, r.durationSec, r.wrongSummary
+          ])
+        );
+        break;
+      case 'export-submissions':
+        if (!quizStatsData) break;
+        downloadCsv(
+          `學生題庫作答紀錄-${new Date().toISOString().slice(0, 10)}.csv`,
+          ['時間', '班別', '帳號', '姓名', '題目ID', '題目', '字數', '自動體檢分', '自動建議', '作答全文'],
+          (quizStatsData.recentSubmissions || []).map(r => [
+            fmtTime(r.timestamp), r.className, r.username, r.name,
+            r.questionId, r.questionTitle, r.wordCount, r.autoScore, r.autoFeedback, r.answerText
+          ])
         );
         break;
       case 'select-all-visible': {
