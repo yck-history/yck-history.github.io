@@ -3,6 +3,7 @@
   'use strict';
 
   const LOCAL_REC_KEY = 'hl-auto-records-v1';
+  const WRONG_BANK_PREFIX = 'hl-wrong-bank-v1:';
 
   const TOPIC_NAMES = {
     all: '全部課題（綜合）',
@@ -19,7 +20,9 @@
     facts: '史實快閃配對',
     explain: '敘事→解釋辨析',
     evidence: '選材對題判別',
-    sort: '年代先後排序'
+    dbq_trap: 'DBQ 推論陷阱快測',
+    sort: '年代先後排序',
+    wrong_retry: '個人錯題清零重測'
   };
 
   // =========================================================================
@@ -913,6 +916,40 @@
     return shuffle(qs).slice(0, 10);
   }
 
+  function remapChoiceLetters(why, oldToNew) {
+    if (!why || !oldToNew) return why || '';
+    const tokens = [];
+    const masked = String(why).replace(/資料\s*[A-H](?:(?:\s*[、及與和／/至\-]\s*)(?:資料\s*)?[A-H])*/g, m => {
+      tokens.push(m);
+      return `§SRC${tokens.length - 1}§`;
+    });
+    const replaced = masked.replace(/(^|[^A-Za-z0-9])([ABCD])(?![A-Za-z0-9])/g, (m, pre, ch) => {
+      return pre + (oldToNew[ch] || ch);
+    });
+    return replaced.replace(/§SRC(\d+)§/g, (_, i) => tokens[Number(i)]);
+  }
+
+  function shuffleQuestionWithRemap(q, badgeText) {
+    const letters = ['A', 'B', 'C', 'D'];
+    const indexed = q.choices.map((text, idx) => ({ text, oldIdx: idx, ok: idx === q.ans }));
+    const mixed = shuffle(indexed);
+    const oldToNew = {};
+    mixed.forEach((item, newIdx) => {
+      if (letters[item.oldIdx] && letters[newIdx]) oldToNew[letters[item.oldIdx]] = letters[newIdx];
+    });
+    return {
+      id: q.id,
+      badge: badgeText,
+      topic: q.topic || 'all',
+      context: q.context || '',
+      stem: q.stem,
+      choices: mixed.map(x => x.text),
+      ans: mixed.findIndex(x => x.ok),
+      why: remapChoiceLetters(q.why || '', oldToNew),
+      shortTag: q.shortTag || String(q.stem || '').slice(0, 16)
+    };
+  }
+
   function buildCuratedQuiz(bank, topic, badgeLabel) {
     let pool = topic === 'all' ? bank : bank.filter(q => q.topic === topic);
     if (pool.length < 5 && topic !== 'all') {
@@ -920,21 +957,7 @@
       const extras = shuffle(bank.filter(q => q.topic !== topic)).slice(0, Math.max(0, 6 - pool.length));
       pool = [...pool, ...extras];
     }
-    return shuffle(pool).slice(0, 10).map(q => {
-      const indexed = q.choices.map((text, idx) => ({ text, ok: idx === q.ans }));
-      const mixed = shuffle(indexed);
-      return {
-        id: q.id,
-        badge: badgeLabel,
-        topic: q.topic,
-        context: q.context,
-        stem: q.stem,
-        choices: mixed.map(x => x.text),
-        ans: mixed.findIndex(x => x.ok),
-        why: q.why,
-        shortTag: q.stem.slice(0, 16)
-      };
-    });
+    return shuffle(pool).slice(0, 10).map(q => shuffleQuestionWithRemap(q, badgeLabel));
   }
 
   function buildSortQuiz(topic) {
@@ -962,7 +985,101 @@
   let dpActive = null; // { mode, topic, startedAt, items, answers, submitted, score, total, syncStatus }
   let dpRecTab = 'quizzes'; // 'quizzes' | 'submissions'
 
+  function currentUserKey() {
+    const sess = window.HLAuth && window.HLAuth.getSession ? window.HLAuth.getSession() : null;
+    return (sess && sess.user && sess.user.username) ? String(sess.user.username).toLowerCase() : 'guest';
+  }
+
+  function loadWrongBank() {
+    try {
+      const raw = localStorage.getItem(WRONG_BANK_PREFIX + currentUserKey());
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch {}
+    return [];
+  }
+
+  function saveWrongBank(arr) {
+    try {
+      localStorage.setItem(WRONG_BANK_PREFIX + currentUserKey(), JSON.stringify((arr || []).slice(0, 80)));
+    } catch {}
+  }
+
+  function addWrongQuestion(q, mode) {
+    if (!q || !q.id || !Array.isArray(q.choices) || q.choices.length < 2) return;
+    const bank = loadWrongBank().filter(x => x.id !== q.id);
+    bank.unshift({
+      id: q.id,
+      mode: mode || 'facts',
+      topic: q.topic || 'all',
+      badge: q.badge || MODE_NAMES[mode] || '錯題',
+      context: q.context || '',
+      stem: q.stem,
+      choices: q.choices,
+      ans: q.ans,
+      why: q.why || '',
+      shortTag: q.shortTag || '',
+      savedAt: new Date().toISOString()
+    });
+    saveWrongBank(bank);
+  }
+
+  function removeMasteredQuestion(qid) {
+    const bank = loadWrongBank();
+    const next = bank.filter(x => x.id !== qid);
+    if (next.length !== bank.length) {
+      saveWrongBank(next);
+      return true;
+    }
+    return false;
+  }
+
+  function getExplainBank() {
+    const ext = (window.HL_DRILL_BANK && Array.isArray(window.HL_DRILL_BANK.explain)) ? window.HL_DRILL_BANK.explain : [];
+    return [...EXPLAIN_BANK, ...ext];
+  }
+
+  function getEvidenceBank() {
+    const ext = (window.HL_DRILL_BANK && Array.isArray(window.HL_DRILL_BANK.evidence)) ? window.HL_DRILL_BANK.evidence : [];
+    return [...EVIDENCE_BANK, ...ext];
+  }
+
+  function getDbqTrapBank() {
+    return (window.HL_DRILL_BANK && Array.isArray(window.HL_DRILL_BANK.dbqTrap)) ? window.HL_DRILL_BANK.dbqTrap : [];
+  }
+
+  function startWrongBankRetry() {
+    const bank = loadWrongBank();
+    if (!bank.length) {
+      if (typeof toast === 'function') toast('目前錯題簿已清零！做得非常好！');
+      return;
+    }
+    const items = shuffle(bank).slice(0, 10).map(q =>
+      shuffleQuestionWithRemap(q, `錯題重溫 · ${q.badge || ''}`.replace(/ · $/, ''))
+    );
+    dpActive = {
+      mode: 'wrong_retry',
+      topic: 'all',
+      startedAt: Date.now(),
+      items,
+      answers: {},
+      submitted: false,
+      score: 0,
+      clearedCount: 0,
+      total: items.length,
+      syncStatus: ''
+    };
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function startDrill(mode) {
+    if (mode === 'wrong_retry') {
+      startWrongBankRetry();
+      return;
+    }
     if (mode === 'sort') {
       const items = buildSortQuiz(dpTopic);
       if (items.length < 3) {
@@ -974,13 +1091,15 @@
       const items = mode === 'facts'
         ? buildFactQuiz(dpTopic)
         : mode === 'explain'
-          ? buildCuratedQuiz(EXPLAIN_BANK, dpTopic, '解釋技巧診斷')
-          : buildCuratedQuiz(EVIDENCE_BANK, dpTopic, '正反論據判別');
+          ? buildCuratedQuiz(getExplainBank(), dpTopic, '解釋技巧診斷')
+          : mode === 'evidence'
+            ? buildCuratedQuiz(getEvidenceBank(), dpTopic, '正反論據判別')
+            : buildCuratedQuiz(getDbqTrapBank(), dpTopic, 'DBQ 推論陷阱');
       if (!items.length) {
         if (typeof toast === 'function') toast('暫時無法組題，請先確認教材已載入。');
         return;
       }
-      dpActive = { mode, topic: dpTopic, startedAt: Date.now(), items, answers: {}, submitted: false, score: 0, total: items.length, syncStatus: '' };
+      dpActive = { mode, topic: dpTopic, startedAt: Date.now(), items, answers: {}, submitted: false, score: 0, clearedCount: 0, total: items.length, syncStatus: '' };
     }
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -990,6 +1109,7 @@
     if (!dpActive || dpActive.submitted) return;
     const durSec = Math.max(1, Math.round((Date.now() - dpActive.startedAt) / 1000));
     let score = 0;
+    let clearedCount = 0;
     const wrongTags = [];
 
     if (dpActive.mode === 'sort') {
@@ -1000,13 +1120,19 @@
       });
     } else {
       dpActive.items.forEach((q, idx) => {
-        if (dpActive.answers[idx] === q.ans) score++;
-        else wrongTags.push(q.shortTag || `第${idx + 1}題`);
+        if (dpActive.answers[idx] === q.ans) {
+          score++;
+          if (removeMasteredQuestion(q.id)) clearedCount++;
+        } else {
+          wrongTags.push(q.shortTag || `第${idx + 1}題`);
+          addWrongQuestion(q, dpActive.mode === 'wrong_retry' ? 'facts' : dpActive.mode);
+        }
       });
     }
 
     dpActive.submitted = true;
     dpActive.score = score;
+    dpActive.clearedCount = clearedCount;
     dpActive.durationSec = durSec;
     dpActive.syncStatus = 'saving';
     render();
@@ -1025,29 +1151,45 @@
       dpActive.syncStatus = st;
       render();
     }
+    if (window.HLHub && typeof window.HLHub.refreshAssignments === 'function') {
+      window.HLHub.refreshAssignments();
+    }
   }
 
   // =========================================================================
-  // 渲染：互動特訓（即時計分）
+  // 渲染：互動特訓（即時計分 · 5 大模式 ＋ 個人錯題清零簿）
   // =========================================================================
   function renderDrillHome() {
     const recs = mergedRecords();
     const totalDone = recs.quizzes.length;
     const avgPct = totalDone ? Math.round(recs.quizzes.reduce((s, r) => s + Number(r.pct || 0), 0) / totalDone) : 0;
+    const wrongCount = loadWrongBank().length;
+    const expTotal = getExplainBank().length;
+    const evTotal = getEvidenceBank().length;
+    const dbqTotal = getDbqTrapBank().length;
 
-    return title('互動特訓中心', '100% 自動即時計分，專攻「史實精準度」與「因果解釋／論據判別」兩大得分核心，完成即自動記錄成績。') + `
+    return title('互動特訓中心', '100% 自動即時計分，專攻「史實精準度」「因果解釋」「正反選材」與「DBQ 推論陷阱」，答錯自動收入錯題簿。') + `
       <section class="dp-hero">
         <div>
-          <span class="tag gold">AUTO-SCORED DRILLS · 即時計分</span>
-          <h2>每次 2 分鐘，練準史實、練透解釋。</h2>
-          <p>毋須手寫長文、不用等待批改。提交即見分數、逐題解析與錯題診斷，所有成績自動同步至你的個人紀錄及教師後台。</p>
+          <span class="tag gold">AUTO-SCORED DRILLS · 5 大即時計分模式</span>
+          <h2>每次 2 分鐘，練準史實、練透解釋、清零錯題。</h2>
+          <p>提交即見分數與逐題解析，答錯自動收入「個人錯題重溫簿」重測清零，所有成績自動同步至教師後台與功課任務。</p>
         </div>
         <div class="dp-hero-stats">
           <div class="dp-hero-stat"><b>${totalDone}</b><small>已完成特訓</small></div>
           <div class="dp-hero-stat"><b>${totalDone ? avgPct + '%' : '—'}</b><small>平均正確率</small></div>
-          <div class="dp-hero-stat"><b>${recs.submissions.length}</b><small>已提交題庫作答</small></div>
+          <div class="dp-hero-stat"><b>${wrongCount}</b><small>待清零錯題</small></div>
         </div>
       </section>
+
+      ${wrongCount > 0 ? `<section class="card" style="margin-bottom:14px;border-left:5px solid #d97706;background:#fffdf5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+        <div>
+          <span class="tag gold">📕 個人錯題重溫簿 · 尚有 ${wrongCount} 題待清零</span>
+          <h3 style="margin:6px 0 4px">把答錯過的題目重測一次，答對即自動移出錯題簿！</h3>
+          <p class="small muted" style="margin:0">涵蓋你在史實快閃、解釋辨析、選材判別與 DBQ 陷阱中答錯的題目，考前最有效率的補底方法。</p>
+        </div>
+        <button class="primary" data-dp-start="wrong_retry">🔥 立即專攻錯題清零（最多 10 題）→</button>
+      </section>` : ''}
 
       <div class="dp-topic-bar" role="group" aria-label="選擇特訓課題範圍">
         <label>特訓範圍：</label>
@@ -1057,7 +1199,7 @@
       <div class="dp-mode-grid">
         <article class="dp-mode-card">
           <div>
-            <span class="tag teal">模式一 · 史實精準度 · 10 題 MC</span>
+            <span class="tag teal">模式一 · 史實精準度 · 264 項動態組題</span>
             <h3>⚡ 史實快閃配對（含防超時限陷阱）</h3>
             <p>由 264 項校本時序表動態組題，混合考核「年份配對」、「事件核心影響」及「防超時限陷阱題」，即時揪出混淆年份與離題史實。</p>
           </div>
@@ -1066,7 +1208,7 @@
 
         <article class="dp-mode-card">
           <div>
-            <span class="tag gold">模式二 · 解釋技巧 · 10 題 MC</span>
+            <span class="tag gold">模式二 · 卷二解釋技巧 · ${expTotal} 題精編庫</span>
             <h3>🎯「敘事 → 解釋」升級辨析</h3>
             <p>從 4 句模擬考生寫法中選出真正具備「史實 → 因果機制 → 扣題」的 Level 5 解釋句，即時拆解純敘事與空泛套話的失分陷阱。</p>
           </div>
@@ -1075,7 +1217,7 @@
 
         <article class="dp-mode-card">
           <div>
-            <span class="tag teal">模式三 · 選材與駁論 · 10 題 MC</span>
+            <span class="tag teal">模式三 · 卷二選材與駁論 · ${evTotal} 題精編庫</span>
             <h3>⚖️「選材對題」正反論據判別</h3>
             <p>針對歷屆常見論述題立場，快速判斷哪項史實最能直接支持論點或作為最強反方／駁論證據，專治「背了史實卻用錯題」。</p>
           </div>
@@ -1084,7 +1226,16 @@
 
         <article class="dp-mode-card">
           <div>
-            <span class="tag">模式四 · 時序脈絡 · 5 項排序</span>
+            <span class="tag gold">模式四 · 卷一 DBQ 專項 · ${dbqTotal} 題精編庫</span>
+            <h3>🔎 DBQ 資料推論陷阱快測（全新！）</h3>
+            <p>專攻卷一六大失分重災區：漫畫主要信息、作者態度、數據趨勢、資料互證、用處與局限及資料加己知，即時計分拆解評卷要求。</p>
+          </div>
+          <button class="primary" data-dp-start="dbq_trap">開始 DBQ 陷阱快測 →</button>
+        </article>
+
+        <article class="dp-mode-card">
+          <div>
+            <span class="tag">模式五 · 時序脈絡 · 5 項排序</span>
             <h3>📅 年代先後排序挑戰</h3>
             <p>隨機抽出 5 項不同年份史實，按發生先後由早至晚排序。提交即時核對得分並檢視各項事件的前因與歷史意義。</p>
           </div>
@@ -1093,7 +1244,7 @@
       </div>
 
       <div class="actions">
-        <button data-nav="records">查看我的完整成績與作答紀錄 →</button>
+        <button data-nav="records">查看我的成績、錯題簿與作答紀錄 →</button>
         <button data-nav="bank">前往歷年題庫作答（附自動結構體檢）→</button>
       </div>
     `;
@@ -1113,15 +1264,22 @@
           ? '<span class="tag">正在同步成績…</span>'
           : '';
 
+    const clearedBadge = a.clearedCount > 0
+      ? `<span class="tag teal" style="margin-right:6px">🎉 已攻克並移出錯題簿 ${a.clearedCount} 題！</span>`
+      : '';
+    const remainWrong = a.mode === 'wrong_retry' ? loadWrongBank().length : 0;
+
     const scoreBanner = a.submitted ? `
       <div class="dp-score-banner" role="status">
         <div>
           <div class="dp-score-big">${a.score} / ${a.total}（${pct}%）</div>
-          <div style="margin-top:4px;font-weight:700;color:#173c39">${pct >= 80 ? '表現優異！核心史實與論證掌握穩固。' : pct >= 60 ? '基礎不錯！請細看下方紅框題目的解析以突破高分。' : '建議先細讀下方解析，並重溫對應課題筆記或腦圖後再戰一次！'}</div>
-          <div style="margin-top:6px">${syncTag} <span class="small muted">耗時 ${a.durationSec || 0} 秒</span></div>
+          <div style="margin-top:4px;font-weight:700;color:#173c39">${a.mode === 'wrong_retry' && remainWrong === 0 ? '🏆 太棒了！你的個人錯題簿已全部清零！' : pct >= 80 ? '表現優異！核心史實與論證掌握穩固。' : pct >= 60 ? '基礎不錯！請細看下方紅框題目的解析以突破高分。' : '建議先細讀下方解析，並重溫對應課題筆記或腦圖後再戰一次！'}</div>
+          <div style="margin-top:6px">${clearedBadge}${syncTag} <span class="small muted">耗時 ${a.durationSec || 0} 秒</span></div>
         </div>
         <div class="actions" style="margin:0">
-          <button class="primary" data-dp-start="${a.mode}">再練一輪（重新抽題）</button>
+          ${a.mode === 'wrong_retry'
+            ? (remainWrong > 0 ? `<button class="primary" data-dp-start="wrong_retry">繼續攻克餘下錯題（${remainWrong}）</button>` : `<button class="primary" data-dp-start="facts">挑戰新 10 題快閃 →</button>`)
+            : `<button class="primary" data-dp-start="${a.mode}">再練一輪（重新抽題）</button>`}
           <button data-dp-exit="1">切換其他模式</button>
           <button data-nav="records">查看我的紀錄 →</button>
         </div>
@@ -1221,8 +1379,10 @@
     const recs = mergedRecords();
     const qs = recs.quizzes;
     const subs = recs.submissions;
+    const wrongList = loadWrongBank();
     const avgPct = qs.length ? Math.round(qs.reduce((s, r) => s + Number(r.pct || 0), 0) / qs.length) : 0;
     const avgSubScore = subs.length ? Math.round(subs.reduce((s, r) => s + Number(r.autoScore || 0), 0) / subs.length) : 0;
+    const letters = ['A', 'B', 'C', 'D'];
 
     // Topic accuracy aggregation
     const topicMap = {};
@@ -1253,6 +1413,27 @@
         </table></div>`
       : '<div class="empty">暫未有特訓成績紀錄。<br><br><button class="primary" data-nav="drill">立即進行第一次 2 分鐘即時計分特訓 →</button></div>';
 
+    const wrongListHtml = wrongList.length
+      ? `<div class="actions" style="justify-content:space-between;margin:0 0 12px">
+          <span class="small muted">答錯的選擇題會自動收入此簿；在重測中答對即可自動移出清零。</span>
+          <button class="primary" data-dp-launch-wrong="1">🔥 立即專攻全部錯題（最多 10 題）→</button>
+        </div>` + wrongList.map(w => `
+        <article class="card" style="margin-bottom:12px;border-left:4px solid #d97706">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+            <div>
+              <span class="tag gold">${safeEsc(w.badge || MODE_NAMES[w.mode] || '錯題')}</span>
+              <span class="tag">${safeEsc(TOPIC_NAMES[w.topic] || w.topic || '綜合')}</span>
+              <span class="small muted">${safeEsc(fmtDateShort(w.savedAt))}</span>
+            </div>
+            <button data-dp-del-wrong="${safeEsc(w.id)}">✓ 已掌握，移出錯題簿</button>
+          </div>
+          ${w.context ? `<div class="dp-q-context" style="margin-top:8px">${safeEsc(w.context)}</div>` : ''}
+          <div style="font-weight:700;margin:8px 0 6px;line-height:1.55">${safeEsc(w.stem)}</div>
+          <div class="small" style="color:#145d4d;margin-bottom:6px"><b>正確答案（${letters[w.ans] || '—'}）：</b>${safeEsc((w.choices || [])[w.ans] || '')}</div>
+          ${w.why ? `<div class="dp-explain-box" style="margin-top:6px"><strong>解析：</strong>${safeEsc(w.why)}</div>` : ''}
+        </article>`).join('')
+      : '<div class="empty">🏆 目前沒有待清零的錯題！繼續保持，去挑戰更多特訓吧。<br><br><button class="primary" data-nav="drill">前往 5 大互動特訓 →</button></div>';
+
     const subListHtml = subs.length
       ? subs.slice(0, 40).map(s => {
           const cls = s.autoScore >= 80 ? 'high' : s.autoScore >= 60 ? 'mid' : 'low';
@@ -1274,12 +1455,12 @@
         }).join('')
       : '<div class="empty">暫未有提交的題庫作答。<br>前往「歷年題庫 → 打開任一題 → 我的作答」，輸入答案後按「自動結構體檢並提交紀錄」即可儲存。</div>';
 
-    return title('我的作答紀錄', '自動追蹤你的互動特訓得分、各課題強弱項，以及歷年題庫作答與結構體檢紀錄。') + `
+    return title('我的作答紀錄', '自動追蹤你的互動特訓得分、個人錯題清零簿、各課題強弱項，以及歷年題庫作答紀錄。') + `
       <div class="stats">
         <div class="stat"><b>${qs.length}</b><small>完成互動特訓</small></div>
         <div class="stat"><b>${qs.length ? avgPct + '%' : '—'}</b><small>特訓平均正確率</small></div>
-        <div class="stat"><b>${subs.length}</b><small>已提交題庫作答</small></div>
-        <div class="stat"><b>${subs.length ? avgSubScore : '—'}</b><small>作答結構平均分</small></div>
+        <div class="stat"><b>${wrongList.length}</b><small>待清零錯題</small></div>
+        <div class="stat"><b>${subs.length ? avgSubScore : '—'}</b><small>寫作結構平均分（${subs.length}篇）</small></div>
       </div>
 
       <div class="actions" style="justify-content:space-between">
@@ -1304,10 +1485,11 @@
 
       <div class="tabs">
         <button class="${dpRecTab === 'quizzes' ? 'active' : ''}" data-dp-rectab="quizzes">⚡ 互動特訓成績（${qs.length}）</button>
+        <button class="${dpRecTab === 'wrong' ? 'active' : ''}" data-dp-rectab="wrong">📕 錯題重溫簿（${wrongList.length}）</button>
         <button class="${dpRecTab === 'submissions' ? 'active' : ''}" data-dp-rectab="submissions">✍️ 題庫作答與結構體檢（${subs.length}）</button>
       </div>
 
-      ${dpRecTab === 'quizzes' ? quizListHtml : subListHtml}
+      ${dpRecTab === 'quizzes' ? quizListHtml : dpRecTab === 'wrong' ? wrongListHtml : subListHtml}
     `;
   }
 
@@ -1520,6 +1702,17 @@
       if (typeof go === 'function') go('drill');
       return;
     }
+    if (d.dpDelWrong) {
+      removeMasteredQuestion(d.dpDelWrong);
+      if (typeof toast === 'function') toast('已從錯題簿移出該題。');
+      render();
+      return;
+    }
+    if (d.dpLaunchWrong) {
+      if (typeof go === 'function') go('drill');
+      startWrongBankRetry();
+      return;
+    }
     if (d.dpSubmitDraft) {
       const r = (typeof R !== 'undefined' && typeof selected !== 'undefined') ? R.find(x => x.id === selected) : null;
       const draft = document.getElementById('draft');
@@ -1550,6 +1743,46 @@
       }
     }
   });
+
+  // 供學習首頁儀表板 (hub-pro.js) 呼叫的公開接口
+  window.HLDrill = {
+    launch(mode, topic) {
+      dpTopic = (topic && TOPIC_NAMES[topic]) ? topic : 'all';
+      dpActive = null;
+      if (typeof go === 'function') go('drill');
+      startDrill(mode || 'facts');
+    },
+    launchWrongBank() {
+      dpActive = null;
+      if (typeof go === 'function') go('drill');
+      startWrongBankRetry();
+    },
+    getSummary() {
+      const recs = mergedRecords();
+      const qs = recs.quizzes;
+      const subs = recs.submissions;
+      const wrongCount = loadWrongBank().length;
+      const avgPct = qs.length ? Math.round(qs.reduce((s, r) => s + Number(r.pct || 0), 0) / qs.length) : null;
+      const tMap = {};
+      for (const q of qs) {
+        const k = q.topic || 'all';
+        if (k === 'all') continue;
+        if (!tMap[k]) tMap[k] = { sum: 0, cnt: 0 };
+        tMap[k].sum += Number(q.pct || 0);
+        tMap[k].cnt += 1;
+      }
+      const tList = Object.entries(tMap)
+        .map(([topic, v]) => ({ topic, avg: Math.round(v.sum / v.cnt), cnt: v.cnt }))
+        .sort((a, b) => a.avg - b.avg);
+      return {
+        quizCount: qs.length,
+        avgPct,
+        wrongCount,
+        weakestTopic: tList.length ? tList[0] : null,
+        subCount: subs.length
+      };
+    }
+  };
 
   // 登入／登出同步處理
   window.addEventListener('hl-unlocked', () => {
