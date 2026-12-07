@@ -1738,6 +1738,9 @@
       b.disabled = false;
       b.textContent = '✓ 自動結構體檢並提交紀錄';
       enhanceWriteAutoSubmit();
+      if (window.HLHub && typeof window.HLHub.refreshAssignments === 'function') {
+        window.HLHub.refreshAssignments();
+      }
       if (typeof toast === 'function') {
         toast(`體檢得分 ${ev.total}/100！${st === 'cloud' ? '已自動提交至雲端紀錄' : '已儲存至本機紀錄'}`);
       }

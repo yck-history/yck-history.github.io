@@ -113,12 +113,10 @@
 
 .hp-assign-item {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 10px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
   border: 1px solid #dde3f5;
   background: #f8f9fe;
 }
@@ -128,10 +126,88 @@
   background: #f2fdf6;
 }
 
+.hp-assign-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .hp-assign-info h3 {
   margin: 4px 0 3px;
-  font-size: 15px;
+  font-size: 15.5px;
   color: #172554;
+}
+
+.hp-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.hp-pack-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f6;
+  background: #fff;
+}
+
+.hp-pack-row.done {
+  border-color: #c8f0d8;
+  background: #f8fffb;
+}
+
+.hp-pack-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.hp-pack-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+  border: 1.5px solid #cbd5e1;
+  color: #64748b;
+  background: #f8fafc;
+}
+
+.hp-pack-row.done .hp-pack-check {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #fff;
+}
+
+.hp-pack-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hp-pack-meta b {
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+.hp-pack-meta small {
+  font-size: 12px;
+  color: #5b6d6b;
 }
 
 /* 儀表板三聯狀態卡 */

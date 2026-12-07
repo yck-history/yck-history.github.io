@@ -40,6 +40,44 @@
     cooperation: '社會文化協作'
   };
 
+  const MM_OPTIONS = [
+    { id: '01-p1', title: '香港史 P1 · 政治行政轉變與華人地位' },
+    { id: '01-p2', title: '香港史 P2 · 經濟轉型都市化與人口互動' },
+    { id: '01-p3', title: '香港史 P3 · 中外文化共存共融與本地承傳' },
+    { id: '01-p4', title: '香港史 P4 · 中港關係亞太角色與中國因素' },
+    { id: '02-p1', title: '中國現代化 P1 · 晚清改革辛亥與五四比較' },
+    { id: '02-p2', title: '中國現代化 P2 · 南京十年成效與中共勝因' },
+    { id: '02-p3', title: '中國現代化 P3 · 毛時代政制與現代化成敗' },
+    { id: '02-p4', title: '中國現代化 P4 · 鄧時代改革開放外交與領袖比較' },
+    { id: '03-p1', title: '日本現代化 P1 · 廿世紀初現代化與軍國主義興起' },
+    { id: '03-p2', title: '日本現代化 P2 · 戰後政經復甦經濟奇蹟與泡沫爆破' },
+    { id: '03-p3', title: '日本現代化 P3 · 戰後社會轉變與對亞洲關係' },
+    { id: '04-p1', title: '兩次世界大戰 P1 · 一戰成因與主因推論' },
+    { id: '04-p2', title: '兩次世界大戰 P2 · 戰間期與二戰爆發因果' },
+    { id: '04-p3', title: '兩次世界大戰 P3 · 集體安全與維和成效' },
+    { id: '04-p4', title: '兩次世界大戰 P4 · 戰後秩序與兩戰歷史意義' },
+    { id: '05-p1', title: '戰後衝突與和平 P1 · 冷戰起源與演變階段' },
+    { id: '05-p2', title: '戰後衝突與和平 P2 · 冷戰危機緩和與結束原因' },
+    { id: '05-p3', title: '戰後衝突與和平 P3 · 以阿衝突與中東和平努力' },
+    { id: '05-p4', title: '戰後衝突與和平 P4 · 南非種族隔離與巴爾幹衝突' },
+    { id: '06-p1', title: '歐洲經濟統合 P1 · 戰後東西歐重建與統合起源' },
+    { id: '06-p2', title: '歐洲經濟統合 P2 · 歐共體演進馬城條約與歐元' },
+    { id: '06-p3', title: '歐洲經濟統合 P3 · 統合意義困難與經互會比較' },
+    { id: '07-p1', title: '社會文化國際協作 P1 · 人口資源與糧食協作' },
+    { id: '07-p2', title: '社會文化國際協作 P2 · 環境保育與可持續發展' },
+    { id: '07-p3', title: '社會文化國際協作 P3 · 醫療衞生與科技國際協作' }
+  ];
+
+  const ITEM_META = {
+    drill:    { icon: '⚡', label: '互動特訓' },
+    study:    { icon: '📘', label: '課題筆記' },
+    mindmap:  { icon: '🧠', label: '課題腦圖' },
+    question: { icon: '✍️', label: '歷年試題' },
+    guide:    { icon: '🎯', label: '答題技巧' },
+    timeline: { icon: '📅', label: '歷史時序' },
+    url:      { icon: '🔗', label: '外部資源' }
+  };
+
   let adminTab = 'overview'; // overview | assignments | quizzes | logs | accounts
   let adminDays = 7;
   let adminClass = '';
@@ -57,6 +95,20 @@
   let usersData = [];
   let selectedUsers = new Set();
   let lastIssuedCreds = []; // 新建或重設後的帳密清單，供即時匯出／列印
+
+  // 複合任務包建構器狀態
+  let asgDraft = {
+    className: 'ALL',
+    dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+    title: '',
+    note: '',
+    items: []
+  };
+  let asgBuilderTab = 'drill'; // drill | study | mindmap | question | guide | url
+  let asgStudyTopic = '';
+  let asgGuideKind = '1'; // '1' (卷一DBQ) | '2' (卷二論述) | 'timeline'
+  let asgQQuery = '';
+  let asgItemSeq = 1;
 
   // 列印學生派發條專用容器
   const printSlipsBox = document.createElement('div');
@@ -601,57 +653,233 @@
     `;
   }
 
+  function formatPackItemSummary(it) {
+    const meta = ITEM_META[it.type] || { icon: '📌', label: '項目' };
+    if (it.type === 'drill') {
+      const m = DRILL_MODE_LABELS[it.mode] || it.mode;
+      const t = DRILL_TOPIC_LABELS[it.topic] || it.topic || '綜合全部';
+      return { icon: meta.icon, typeLabel: meta.label, title: it.label || `${m}（${t}）`, sub: `及格線 ${it.minPct != null ? it.minPct : 70}%` };
+    }
+    if (it.type === 'question') {
+      return { icon: meta.icon, typeLabel: meta.label, title: it.label || it.questionId, sub: it.requireSubmit === false ? '閱讀拆題／範文' : '須提交「我的作答」自動體檢' };
+    }
+    if (it.type === 'url') {
+      return { icon: meta.icon, typeLabel: meta.label, title: it.label || it.url, sub: String(it.url || '').slice(0, 65) };
+    }
+    return { icon: meta.icon, typeLabel: meta.label, title: it.label || meta.label, sub: '' };
+  }
+
+  function renderBuilderSubpanel() {
+    if (asgBuilderTab === 'drill') {
+      return `
+        <div class="tl-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+          <label>特訓模式
+            <select id="asgMode">
+              ${Object.entries(DRILL_MODE_LABELS).map(([k, v]) => `<option value="${k}">${safeEsc(v)}</option>`).join('')}
+            </select>
+          </label>
+          <label>課題範圍
+            <select id="asgTopic">
+              ${Object.entries(DRILL_TOPIC_LABELS).map(([k, v]) => `<option value="${k}">${safeEsc(v)}</option>`).join('')}
+            </select>
+          </label>
+          <label>及格標準
+            <select id="asgMinPct">
+              <option value="60">60%（基礎達標）</option>
+              <option value="70" selected>70%（建議標準）</option>
+              <option value="80">80%（拔尖要求）</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions" style="margin:10px 0 0">
+          <button type="button" data-asg-add="drill">＋ 加入此互動特訓到清單</button>
+        </div>`;
+    }
+
+    if (asgBuilderTab === 'study') {
+      const topics = (typeof D !== 'undefined' && D && Array.isArray(D.studyTopics)) ? D.studyTopics : [];
+      const curTopicId = asgStudyTopic || (topics[0] ? topics[0].id : '');
+      const curTopic = topics.find(t => t.id === curTopicId) || topics[0];
+      const sections = (curTopic && Array.isArray(curTopic.sections)) ? curTopic.sections : [];
+      return topics.length ? `
+        <div class="grid two" style="gap:10px">
+          <label>選擇課題（7 大課題）
+            <select id="asgStudyTopicSelect">
+              ${topics.map(t => `<option value="${safeEsc(t.id)}" ${t.id === curTopicId ? 'selected' : ''}>${safeEsc(t.title)}</option>`).join('')}
+            </select>
+          </label>
+          <label>指定章節（可選全課題或單一章節）
+            <select id="asgStudySectionSelect">
+              <option value="">（整個課題全部章節）</option>
+              ${sections.map(s => `<option value="${safeEsc(s.id)}">${safeEsc(s.title)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div class="actions" style="margin:10px 0 0">
+          <button type="button" data-asg-add="study">＋ 加入此課題／章節到清單</button>
+        </div>` : '<p class="small muted">教材資料載入後即可選擇課題與章節。</p>';
+    }
+
+    if (asgBuilderTab === 'mindmap') {
+      return `
+        <label>選擇高清課題腦圖（全套 25 張）
+          <select id="asgMindmapSelect">
+            ${MM_OPTIONS.map(m => `<option value="${safeEsc(m.id)}">${safeEsc(m.title)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="actions" style="margin:10px 0 0">
+          <button type="button" data-asg-add="mindmap">＋ 加入此腦圖到清單</button>
+        </div>`;
+    }
+
+    if (asgBuilderTab === 'question') {
+      const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
+      const qTerm = asgQQuery.trim().toLowerCase();
+      const hits = (qTerm
+        ? allQ.filter(r => `${r.year} 卷${r.paper === 1 ? '一' : '二'} p${r.paper} q${r.q} ${r.id} ${r.title} ${(r.topics || []).join(' ')}`.toLowerCase().includes(qTerm))
+        : [...allQ].sort((a, b) => (b.year - a.year) || (b.paper - a.paper))
+      ).slice(0, 60);
+      return `
+        <div class="grid two" style="gap:10px">
+          <label>搜尋歷年試題（共 ${allQ.length} 題）
+            <input id="asgQSearch" type="search" value="${safeEsc(asgQQuery)}" placeholder="輸入年份、卷別、課題或關鍵字（如：2024 卷二 香港）">
+          </label>
+          <label>選擇指定試題（顯示前 ${hits.length} 題）
+            <select id="asgQSelect">
+              ${hits.length ? hits.map(r => `<option value="${safeEsc(r.id)}">${r.year} 卷${r.paper === 1 ? '一' : '二'} Q${safeEsc(r.q)}｜${safeEsc(String(r.title || '').slice(0, 46))}</option>`).join('') : '<option value="">找不到符合試題</option>'}
+            </select>
+          </label>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer">
+          <input id="asgQReqSub" type="checkbox" checked style="width:auto">
+          <span>要求學生於「我的作答」提交自動結構體檢才計完成（不勾選則閱讀拆題／範文即計完成）</span>
+        </label>
+        <div class="actions" style="margin:10px 0 0">
+          <button type="button" data-asg-add="question">＋ 加入此歷年試題到清單</button>
+        </div>`;
+    }
+
+    if (asgBuilderTab === 'guide') {
+      const guides = (typeof D !== 'undefined' && D && Array.isArray(D.guides)) ? D.guides : [];
+      const isTl = asgGuideKind === 'timeline';
+      const paperNum = asgGuideKind === '2' ? 2 : 1;
+      const filteredGuides = guides.filter(g => g.paper === paperNum);
+      return `
+        <div class="grid two" style="gap:10px">
+          <label>技巧／時序類別
+            <select id="asgGuideKindSelect">
+              <option value="1" ${asgGuideKind === '1' ? 'selected' : ''}>🎯 卷一 · 資料回應題答題技巧（17 章）</option>
+              <option value="2" ${asgGuideKind === '2' ? 'selected' : ''}>🎯 卷二 · 論述題答題技巧（22 章）</option>
+              <option value="timeline" ${isTl ? 'selected' : ''}>📅 歷史時序表專題溫習（264 項史實）</option>
+            </select>
+          </label>
+          ${isTl ? `
+            <label>指定時序表課題
+              <select id="asgTlTopicSelect">
+                ${Object.entries(DRILL_TOPIC_LABELS).map(([k, v]) => `<option value="${k === 'all' ? '' : k}">${safeEsc(k === 'all' ? '全部課題（264 項）' : v)}</option>`).join('')}
+              </select>
+            </label>` : `
+            <label>指定技巧章節
+              <select id="asgGuideIdSelect">
+                <option value="">（整份${paperNum === 1 ? '卷一 DBQ' : '卷二論述'}教學目錄）</option>
+                ${filteredGuides.map((g, idx) => `<option value="${safeEsc(g.id)}">${String(idx + 1).padStart(2, '0')}. ${safeEsc(g.title)}</option>`).join('')}
+              </select>
+            </label>`}
+        </div>
+        <div class="actions" style="margin:10px 0 0">
+          <button type="button" data-asg-add="${isTl ? 'timeline' : 'guide'}">＋ 加入此${isTl ? '時序表' : '答題技巧'}到清單</button>
+        </div>`;
+    }
+
+    // url
+    return `
+      <div class="grid two" style="gap:10px">
+        <label>資源顯示名稱（顯示予學生）
+          <input id="asgUrlLabel" maxlength="100" placeholder="例如：第 4 週工作紙 PDF（Google Drive）／ 冷戰短片">
+        </label>
+        <label>外部網址（須以 https:// 或 http:// 開頭）
+          <input id="asgUrlHref" type="url" maxlength="480" placeholder="https://drive.google.com/file/d/... 或 https://youtu.be/...">
+        </label>
+      </div>
+      <div class="actions" style="margin:10px 0 0">
+        <button type="button" data-asg-add="url">＋ 加入此網址資源到清單</button>
+      </div>`;
+  }
+
   function renderAssignmentsTab() {
     if (assignNotice) {
       return `<div class="notice" role="alert"><b>功課任務提示：</b>${safeEsc(assignNotice)}</div>`;
     }
     const classes = (assignData && assignData.classes) || Array.from(new Set(usersData.filter(u => u.role !== 'teacher' && u.className).map(u => u.className))).sort();
     const list = (assignData && assignData.assignments) || [];
-    const defaultDue = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+
+    const builderTabs = [
+      ['drill', '⚡ 互動特訓'],
+      ['study', '📘 課題／章節'],
+      ['mindmap', '🧠 課題腦圖'],
+      ['question', '✍️ 歷年試題'],
+      ['guide', '🎯 技巧／時序'],
+      ['url', '🔗 網址／雲端檔案']
+    ];
 
     return `
       <section class="card" style="margin-bottom:18px">
-        <h3 style="margin-top:0">📌 一鍵派發本週功課／自動計分小測任務</h3>
-        <p class="small muted">派發後，目標班別學生登入首頁即見任務提示；完成對應特訓達及格線後系統自動打剔，教師後台即時產生未交／未達標點名單。</p>
+        <h3 style="margin-top:0">📌 派發複合式「每週學習任務包」（溫習 ＋ 練習 ＋ 附加網址）</h3>
+        <p class="small muted">可自由組合 1 至 15 項內容（課題章節筆記、腦圖、歷年試題、答題技巧、時序表、自動計分特訓及 Google Drive／YouTube 等外部連結），一次派發給全級或指定班別，系統自動追蹤每位同學完成度並點名。</p>
+
         <form id="adminCreateAssignForm" style="margin-top:12px">
-          <div class="tl-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+          <div class="tl-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
             <label>目標班別
               <select id="asgClass">
-                <option value="ALL">全級全部班別（ALL）</option>
-                ${classes.map(c => `<option value="${safeEsc(c)}">${safeEsc(c)}</option>`).join('')}
-              </select>
-            </label>
-            <label>特訓模式
-              <select id="asgMode">
-                ${Object.entries(DRILL_MODE_LABELS).map(([k, v]) => `<option value="${k}">${safeEsc(v)}</option>`).join('')}
-              </select>
-            </label>
-            <label>課題範圍
-              <select id="asgTopic">
-                ${Object.entries(DRILL_TOPIC_LABELS).map(([k, v]) => `<option value="${k}">${safeEsc(v)}</option>`).join('')}
-              </select>
-            </label>
-            <label>及格標準
-              <select id="asgMinPct">
-                <option value="60">60%（基礎達標）</option>
-                <option value="70" selected>70%（建議標準）</option>
-                <option value="80">80%（拔尖要求）</option>
+                <option value="ALL" ${asgDraft.className === 'ALL' ? 'selected' : ''}>全級全部班別（ALL）</option>
+                ${classes.map(c => `<option value="${safeEsc(c)}" ${asgDraft.className === c ? 'selected' : ''}>${safeEsc(c)}</option>`).join('')}
               </select>
             </label>
             <label>截止日期
-              <input id="asgDue" type="date" value="${defaultDue}">
+              <input id="asgDue" type="date" value="${safeEsc(asgDraft.dueDate)}">
+            </label>
+            <label style="grid-column:span 2">任務包名稱（顯示予學生）
+              <input id="asgTitle" required maxlength="100" value="${safeEsc(asgDraft.title)}" placeholder="例如：第 13 週：冷戰溫習與實戰任務包">
             </label>
           </div>
-          <div class="grid two" style="margin-top:10px;gap:12px">
-            <label>任務名稱（顯示予學生）
-              <input id="asgTitle" required maxlength="100" placeholder="例如：第 12 週小測 — 兩次大戰史實與解釋">
-            </label>
-            <label>老師備註（選填）
-              <input id="asgNote" maxlength="200" placeholder="例如：先看課題腦圖 04-p1 再做測驗">
-            </label>
+          <label style="display:block;margin-top:8px">老師指引／備註（選填）
+            <input id="asgNote" maxlength="300" value="${safeEsc(asgDraft.note)}" placeholder="例如：請先看筆記與短片，再完成特訓（需達 80%）並提交卷二草稿">
+          </label>
+
+          <div style="margin-top:14px;padding:14px;border:1px solid #d5e2db;border-radius:12px;background:#f8fbf9">
+            <div style="font-size:13px;font-weight:700;color:#102d3a;margin-bottom:8px">步驟 1｜點選要加入此任務包的項目（可重複加入多項）：</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+              ${builderTabs.map(([k, lbl]) => `<button type="button" class="${asgBuilderTab === k ? 'primary' : ''}" data-asg-btab="${k}" style="font-size:12.5px;padding:6px 10px">${lbl}</button>`).join('')}
+            </div>
+            ${renderBuilderSubpanel()}
           </div>
-          <div class="actions" style="margin-top:12px;margin-bottom:0">
-            <button type="submit" class="primary">📌 立即派發任務 →</button>
+
+          <div style="margin-top:14px;padding:12px 14px;border:1px dashed #a7c4b8;border-radius:12px;background:#fff">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <strong style="font-size:13.5px;color:#145d4d">步驟 2｜本任務包已加入項目（${asgDraft.items.length} / 15）</strong>
+              ${asgDraft.items.length ? '<button type="button" data-asg-clear-draft="1" style="font-size:12px;padding:4px 8px">清空清單</button>' : ''}
+            </div>
+            ${asgDraft.items.length ? `<div style="display:flex;flex-direction:column;gap:8px">
+              ${asgDraft.items.map((it, idx) => {
+                const s = formatPackItemSummary(it);
+                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #e2ebe5;border-radius:9px;background:#fbfdfb">
+                  <div style="min-width:0">
+                    <span class="tag teal">${s.icon} ${safeEsc(s.typeLabel)}</span>
+                    <b style="margin-left:6px;font-size:13.5px">${safeEsc(s.title)}</b>
+                    ${s.sub ? `<small class="muted" style="margin-left:6px">${safeEsc(s.sub)}</small>` : ''}
+                  </div>
+                  <div style="display:flex;gap:4px;flex-shrink:0">
+                    <button type="button" data-asg-move="${idx}" data-asg-dir="-1" ${idx === 0 ? 'disabled' : ''} style="padding:3px 7px">↑</button>
+                    <button type="button" data-asg-move="${idx}" data-asg-dir="1" ${idx === asgDraft.items.length - 1 ? 'disabled' : ''} style="padding:3px 7px">↓</button>
+                    <button type="button" data-asg-rm="${idx}" style="padding:3px 8px">✕</button>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>` : '<p class="small muted" style="margin:4px 0">清單尚未加入項目。請先在上方選好項目並按「＋ 加入到清單」（例如：1 個筆記章節 ＋ 1 個 Google Drive 連結 ＋ 1 個互動特訓）。</p>'}
+          </div>
+
+          <div class="actions" style="margin-top:14px;margin-bottom:0">
+            <button type="submit" class="primary">📌 立即派發任務包（${asgDraft.items.length} 項）→</button>
           </div>
         </form>
       </section>
@@ -660,21 +888,29 @@
       ${list.length ? list.map(a => {
         const isClosed = a.status !== 'active';
         const notDone = [...(a.missingList || []), ...(a.triedNotPassedList || [])];
+        const items = Array.isArray(a.items) && a.items.length
+          ? a.items
+          : [{ type: 'drill', mode: a.mode, topic: a.topic, minPct: a.minPct }];
         return `<article class="card" style="margin-bottom:14px;border-left:5px solid ${isClosed ? '#94a3b8' : '#4338ca'}">
           <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px">
             <div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">
                 <span class="tag ${isClosed ? '' : 'teal'}">${isClosed ? '已結束' : '進行中'}</span>
                 <span class="tag gold">對象：${safeEsc(a.className === 'ALL' ? '全級' : a.className)}</span>
-                <span class="tag">${safeEsc(DRILL_MODE_LABELS[a.mode] || a.mode)} · ${safeEsc(DRILL_TOPIC_LABELS[a.topic] || a.topic)}</span>
-                <span class="tag">及格線 ${a.minPct}%</span>
+                <span class="tag">共 ${items.length} 項任務</span>
                 ${a.dueDate ? `<span class="tag">截止：${safeEsc(a.dueDate)}</span>` : ''}
               </div>
               <h3 style="margin:4px 0">${safeEsc(a.title)}</h3>
               ${a.note ? `<p class="small muted" style="margin:2px 0">${safeEsc(a.note)}</p>` : ''}
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">
+                ${items.map(it => {
+                  const s = formatPackItemSummary(it);
+                  return `<span class="tag" style="background:#f3f7f5;color:#173c39">${s.icon} ${safeEsc(s.title)}${it.type === 'drill' ? ` (≥${it.minPct != null ? it.minPct : 70}%)` : ''}</span>`;
+                }).join('')}
+              </div>
             </div>
             <div class="actions" style="margin:0">
-              <button type="button" data-asg-copy="${safeEsc(a.assignId)}">📋 複製未交／未達標名單（${notDone.length}）</button>
+              <button type="button" data-asg-copy="${safeEsc(a.assignId)}">📋 複製未完成名單（${notDone.length}）</button>
               <button type="button" data-asg-toggle="${safeEsc(a.assignId)}" data-asg-next="${isClosed ? 'active' : 'closed'}">${isClosed ? '重新開放' : '結束任務'}</button>
               <button type="button" data-asg-del="${safeEsc(a.assignId)}">刪除</button>
             </div>
@@ -682,8 +918,8 @@
 
           <div style="margin:12px 0 8px">
             <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
-              <strong>達標進度：${a.passedCount} / ${a.totalStudents} 人（${a.passRate}%）</strong>
-              <span class="small muted">✓ 已達標 ${a.passedCount} ｜ ⚠️ 已做未達標 ${a.triedNotPassedCount} ｜ ✕ 尚未提交 ${a.missingCount}</span>
+              <strong>全部完成進度：${a.passedCount} / ${a.totalStudents} 人（${a.passRate}%）</strong>
+              <span class="small muted">✓ 全部完成 ${a.passedCount} ｜ ⚠️ 進行中／未達標 ${a.triedNotPassedCount} ｜ ✕ 尚未開始 ${a.missingCount}</span>
             </div>
             <div class="dp-tbar-track"><div class="dp-tbar-fill" style="width:${a.passRate}%"></div></div>
           </div>
@@ -692,21 +928,21 @@
             <summary style="cursor:pointer;font-size:13px;font-weight:600;color:#145d4d">查看自動點名單明細</summary>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px">
               <div style="background:#fff5f5;border:1px solid #fecaca;border-radius:10px;padding:10px">
-                <b style="color:#991b1b;font-size:12.5px">✕ 尚未提交（${a.missingCount}）</b>
-                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.missingList || []).length ? a.missingList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)}</span>`).join('') : '<span class="small muted">全部學生已提交！</span>'}</div>
+                <b style="color:#991b1b;font-size:12.5px">✕ 尚未開始（${a.missingCount}）</b>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.missingList || []).length ? a.missingList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)}</span>`).join('') : '<span class="small muted">全班均已展開任務！</span>'}</div>
               </div>
               <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px">
-                <b style="color:#92400e;font-size:12.5px">⚠️ 已做未達標（${a.triedNotPassedCount}）</b>
-                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.triedNotPassedList || []).length ? a.triedNotPassedList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)} (${s.bestPct}%)</span>`).join('') : '<span class="small muted">無</span>'}</div>
+                <b style="color:#92400e;font-size:12.5px">⚠️ 進行中／未全數達標（${a.triedNotPassedCount}）</b>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.triedNotPassedList || []).length ? a.triedNotPassedList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)} (${s.totalItems > 1 ? `${s.doneCount}/${s.totalItems}項` : (s.bestPct != null ? s.bestPct + '%' : `${s.doneCount}/${s.totalItems}`)})</span>`).join('') : '<span class="small muted">無</span>'}</div>
               </div>
               <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px">
-                <b style="color:#166534;font-size:12.5px">✓ 已達標（${a.passedCount}）</b>
-                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.passedList || []).length ? a.passedList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)} (${s.bestPct}%)</span>`).join('') : '<span class="small muted">暫無人達標</span>'}</div>
+                <b style="color:#166534;font-size:12.5px">✓ 全部完成（${a.passedCount}）</b>
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">${(a.passedList || []).length ? a.passedList.map(s => `<span class="tag" style="background:#fff">${safeEsc(s.className)} ${safeEsc(s.name)}${s.bestPct != null ? ` (${s.bestPct}%)` : ' ✓'}</span>`).join('') : '<span class="small muted">暫無人完成</span>'}</div>
               </div>
             </div>
           </details>
         </article>`;
-      }).join('') : '<div class="empty">尚未派發任何任務。請在上方表單建立第一項每週小測任務！</div>'}
+      }).join('') : '<div class="empty">尚未派發任何任務包。請在上方組裝第一份「每週學習任務包」！</div>'}
     `;
   }
 
@@ -975,6 +1211,17 @@
     }
   });
 
+  function syncAsgDraftFields() {
+    const c = document.getElementById('asgClass');
+    const due = document.getElementById('asgDue');
+    const t = document.getElementById('asgTitle');
+    const n = document.getElementById('asgNote');
+    if (c) asgDraft.className = c.value;
+    if (due) asgDraft.dueDate = due.value;
+    if (t) asgDraft.title = t.value;
+    if (n) asgDraft.note = n.value;
+  }
+
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'adminClassFilter') {
@@ -989,6 +1236,14 @@
     } else if (t.id === 'adminModFilter') {
       adminModFilter = t.value;
       if (typeof render === 'function') render();
+    } else if (t.id === 'asgStudyTopicSelect') {
+      syncAsgDraftFields();
+      asgStudyTopic = t.value;
+      if (typeof render === 'function') render();
+    } else if (t.id === 'asgGuideKindSelect') {
+      syncAsgDraftFields();
+      asgGuideKind = t.value;
+      if (typeof render === 'function') render();
     } else if (t.dataset && t.dataset.adminCheck) {
       if (t.checked) selectedUsers.add(t.dataset.adminCheck);
       else selectedUsers.delete(t.dataset.adminCheck);
@@ -997,20 +1252,33 @@
   });
 
   let accSearchTimer;
+  let asgQSearchTimer;
   document.addEventListener('input', e => {
-    if (e.target.id !== 'adminAccountSearch') return;
-    const val = e.target.value;
-    const pos = e.target.selectionStart;
-    clearTimeout(accSearchTimer);
-    accSearchTimer = setTimeout(() => {
-      adminSearch = val;
-      if (typeof render === 'function') render();
-      const inp = document.getElementById('adminAccountSearch');
-      if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
-    }, 150);
+    if (e.target.id === 'adminAccountSearch') {
+      const val = e.target.value;
+      const pos = e.target.selectionStart;
+      clearTimeout(accSearchTimer);
+      accSearchTimer = setTimeout(() => {
+        adminSearch = val;
+        if (typeof render === 'function') render();
+        const inp = document.getElementById('adminAccountSearch');
+        if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+      }, 150);
+    } else if (e.target.id === 'asgQSearch') {
+      syncAsgDraftFields();
+      const val = e.target.value;
+      const pos = e.target.selectionStart;
+      clearTimeout(asgQSearchTimer);
+      asgQSearchTimer = setTimeout(() => {
+        asgQQuery = val;
+        if (typeof render === 'function') render();
+        const inp = document.getElementById('asgQSearch');
+        if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+      }, 150);
+    }
   });
 
-  // 批產表單送出
+  // 批產表單與任務包派發送出
   document.addEventListener('submit', async e => {
     if (e.target.id === 'adminRangeForm') {
       e.preventDefault();
@@ -1080,26 +1348,36 @@
 
     if (e.target.id === 'adminCreateAssignForm') {
       e.preventDefault();
-      const titleVal = (document.getElementById('asgTitle')?.value || '').trim();
-      if (!titleVal) { alert('請填寫任務名稱。'); return; }
+      syncAsgDraftFields();
+      const titleVal = asgDraft.title.trim();
+      if (!titleVal) { alert('請填寫任務包名稱。'); return; }
+      if (!asgDraft.items.length) {
+        alert('請先在「步驟 1」點選「＋ 加入到清單」，至少加入一項任務內容再派發！');
+        return;
+      }
       const btn = e.target.querySelector('button[type="submit"]');
-      if (btn) { btn.disabled = true; btn.textContent = '正在派發任務…'; }
+      if (btn) { btn.disabled = true; btn.textContent = '正在派發任務包…'; }
       try {
         await window.HLAuth.apiCall('admin_create_assignment', {
-          className: document.getElementById('asgClass')?.value || 'ALL',
-          mode: document.getElementById('asgMode')?.value || 'facts',
-          topic: document.getElementById('asgTopic')?.value || 'all',
-          minPct: Number(document.getElementById('asgMinPct')?.value || 70),
-          dueDate: document.getElementById('asgDue')?.value || '',
+          className: asgDraft.className || 'ALL',
+          dueDate: asgDraft.dueDate || '',
           title: titleVal,
-          note: (document.getElementById('asgNote')?.value || '').trim()
+          note: asgDraft.note.trim(),
+          items: asgDraft.items
         });
-        if (typeof toast === 'function') toast('已成功派發功課任務！');
+        asgDraft = {
+          className: asgDraft.className || 'ALL',
+          dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+          title: '',
+          note: '',
+          items: []
+        };
+        if (typeof toast === 'function') toast('已成功派發學習任務包！');
         loadAdminData(true);
       } catch (err) {
-        alert(err.message || '派發任務失敗');
+        alert(err.message || '派發任務包失敗');
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '📌 立即派發任務 →'; }
+        if (btn) { btn.disabled = false; btn.textContent = `📌 立即派發任務包（${asgDraft.items.length} 項）→`; }
       }
     }
   });
@@ -1109,21 +1387,134 @@
     if (!btn) return;
     const d = btn.dataset;
 
+    if (d.asgBtab) {
+      syncAsgDraftFields();
+      asgBuilderTab = d.asgBtab;
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (d.asgAdd) {
+      syncAsgDraftFields();
+      if (asgDraft.items.length >= 15) {
+        alert('單一任務包上限為 15 項內容。');
+        return;
+      }
+      const kind = d.asgAdd;
+      const newId = 'it_' + Date.now().toString(36).slice(-4) + '_' + (asgItemSeq++);
+
+      if (kind === 'drill') {
+        const mode = document.getElementById('asgMode')?.value || 'facts';
+        const topic = document.getElementById('asgTopic')?.value || 'all';
+        const minPct = Number(document.getElementById('asgMinPct')?.value || 70);
+        asgDraft.items.push({
+          id: newId, type: 'drill', mode, topic, minPct,
+          label: `${DRILL_MODE_LABELS[mode] || mode}（${DRILL_TOPIC_LABELS[topic] || topic}）`
+        });
+      } else if (kind === 'study') {
+        const topics = (typeof D !== 'undefined' && D && Array.isArray(D.studyTopics)) ? D.studyTopics : [];
+        const tid = document.getElementById('asgStudyTopicSelect')?.value || '';
+        const sid = document.getElementById('asgStudySectionSelect')?.value || '';
+        const tObj = topics.find(x => x.id === tid);
+        if (!tObj) { alert('請先選擇課題。'); return; }
+        const sObj = sid ? (tObj.sections || []).find(s => s.id === sid) : null;
+        asgDraft.items.push({
+          id: newId, type: 'study', topicId: tid, sectionId: sid,
+          label: sObj ? `${tObj.title} · ${sObj.title}` : `${tObj.title}（全課題筆記）`
+        });
+      } else if (kind === 'mindmap') {
+        const mid = document.getElementById('asgMindmapSelect')?.value || '';
+        const mObj = MM_OPTIONS.find(m => m.id === mid);
+        if (!mObj) return;
+        asgDraft.items.push({
+          id: newId, type: 'mindmap', mapId: mid,
+          label: mObj.title
+        });
+      } else if (kind === 'question') {
+        const qid = document.getElementById('asgQSelect')?.value || '';
+        const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
+        const rObj = allQ.find(x => x.id === qid);
+        if (!rObj) { alert('請先選擇一道有效的歷年試題。'); return; }
+        const reqSub = document.getElementById('asgQReqSub') ? document.getElementById('asgQReqSub').checked : true;
+        asgDraft.items.push({
+          id: newId, type: 'question', questionId: rObj.id, requireSubmit: reqSub,
+          label: `${rObj.year} 卷${rObj.paper === 1 ? '一' : '二'} Q${rObj.q}：${String(rObj.title || '').slice(0, 40)}`
+        });
+      } else if (kind === 'guide') {
+        const paper = asgGuideKind === '2' ? 2 : 1;
+        const gid = document.getElementById('asgGuideIdSelect')?.value || '';
+        const guides = (typeof D !== 'undefined' && D && Array.isArray(D.guides)) ? D.guides : [];
+        const gObj = gid ? guides.find(x => x.id === gid) : null;
+        asgDraft.items.push({
+          id: newId, type: 'guide', paper, guideId: gid,
+          label: gObj ? `卷${paper === 1 ? '一' : '二'}技巧 · ${gObj.title}` : `卷${paper === 1 ? '一資料回應題' : '二論述題'}完整答題技巧`
+        });
+      } else if (kind === 'timeline') {
+        const tTopic = document.getElementById('asgTlTopicSelect')?.value || '';
+        asgDraft.items.push({
+          id: newId, type: 'timeline', topic: tTopic, query: '',
+          label: tTopic ? `歷史時序表 · ${DRILL_TOPIC_LABELS[tTopic] || tTopic}` : '歷史時序表 · 全部課題（264 項）'
+        });
+      } else if (kind === 'url') {
+        const lbl = (document.getElementById('asgUrlLabel')?.value || '').trim();
+        const href = (document.getElementById('asgUrlHref')?.value || '').trim();
+        if (!/^https?:\/\//i.test(href)) {
+          alert('請貼上有效的網址（須以 https:// 或 http:// 開頭，例如 Google Drive 共享連結或 YouTube 網址）。');
+          return;
+        }
+        asgDraft.items.push({
+          id: newId, type: 'url', url: href,
+          label: lbl || href.replace(/^https?:\/\//i, '').slice(0, 50)
+        });
+      }
+
+      if (typeof toast === 'function') toast(`已加入任務清單（現共 ${asgDraft.items.length} 項）`);
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (d.asgRm !== undefined) {
+      syncAsgDraftFields();
+      const idx = Number(d.asgRm);
+      if (idx >= 0 && idx < asgDraft.items.length) asgDraft.items.splice(idx, 1);
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (d.asgMove !== undefined) {
+      syncAsgDraftFields();
+      const i = Number(d.asgMove);
+      const j = i + Number(d.asgDir);
+      if (j >= 0 && j < asgDraft.items.length) {
+        [asgDraft.items[i], asgDraft.items[j]] = [asgDraft.items[j], asgDraft.items[i]];
+      }
+      if (typeof render === 'function') render();
+      return;
+    }
+
+    if (d.asgClearDraft) {
+      syncAsgDraftFields();
+      asgDraft.items = [];
+      if (typeof render === 'function') render();
+      return;
+    }
+
     if (d.asgCopy) {
       const a = ((assignData && assignData.assignments) || []).find(x => x.assignId === d.asgCopy);
       if (!a) return;
-      const lines = [`【歷史研習室｜尚未達標名單】${a.title}（及格線 ${a.minPct}%${a.dueDate ? '，截止 ' + a.dueDate : ''}）`];
+      const itemCount = (a.items && a.items.length) || 1;
+      const lines = [`【歷史研習室｜尚未完成名單】${a.title}（共 ${itemCount} 項任務${a.dueDate ? '，截止 ' + a.dueDate : ''}）`];
       if ((a.missingList || []).length) {
-        lines.push(`尚未提交（${a.missingList.length}人）：` + a.missingList.map(s => `${s.className} ${s.name}(${s.username})`).join('、'));
+        lines.push(`尚未開始（${a.missingList.length}人）：` + a.missingList.map(s => `${s.className} ${s.name}(${s.username})`).join('、'));
       }
       if ((a.triedNotPassedList || []).length) {
-        lines.push(`已做未達標（${a.triedNotPassedList.length}人）：` + a.triedNotPassedList.map(s => `${s.className} ${s.name}(${s.bestPct}%)`).join('、'));
+        lines.push(`進行中／未全數達標（${a.triedNotPassedList.length}人）：` + a.triedNotPassedList.map(s => `${s.className} ${s.name}(${s.totalItems > 1 ? s.doneCount + '/' + s.totalItems + '項' : (s.bestPct != null ? s.bestPct + '%' : s.doneCount + '/' + s.totalItems)})`).join('、'));
       }
-      if (lines.length === 1) lines.push('全班已 100% 達標！');
+      if (lines.length === 1) lines.push('全班已 100% 完成所有任務項目！');
       const txt = lines.join('\n');
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).then(() => {
-          if (typeof toast === 'function') toast('已複製未交／未達標名單到剪貼簿！');
+          if (typeof toast === 'function') toast('已複製未完成名單到剪貼簿！');
         }).catch(() => alert(txt));
       } else {
         alert(txt);
@@ -1141,7 +1532,7 @@
     }
 
     if (d.asgDel) {
-      if (!confirm('確定刪除此功課任務？（學生既有的測驗分數紀錄仍會保留）')) return;
+      if (!confirm('確定刪除此功課任務？（學生既有的測驗分數與作答紀錄仍會保留）')) return;
       try {
         await window.HLAuth.apiCall('admin_update_assignment', { assignId: d.asgDel, delete: true });
         if (typeof toast === 'function') toast('已刪除任務');

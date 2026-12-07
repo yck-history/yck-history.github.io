@@ -20,6 +20,7 @@ const SHEET_ACTIVITY = 'ActivityLog';
 const SHEET_QUIZ = 'QuizLog';
 const SHEET_SUBS = 'Submissions';
 const SHEET_ASSIGN = 'Assignments';
+const SHEET_ASSIGN_PROG = 'AssignProgress';
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時
 const MAX_HEARTBEAT_SEC = 600; // 單筆上報上限 10 分鐘，防止異常數值
 const TZ = 'Asia/Hong_Kong';
@@ -52,7 +53,12 @@ const SUBS_HEADERS = [
 
 const ASSIGN_HEADERS = [
   'assign_id', 'created_at', 'class_name', 'title',
-  'mode', 'topic', 'min_pct', 'due_date', 'status', 'note', 'created_by'
+  'mode', 'topic', 'min_pct', 'due_date', 'status', 'note', 'created_by', 'items_json'
+];
+
+const ASSIGN_PROG_HEADERS = [
+  'prog_id', 'timestamp', 'username', 'name', 'class_name',
+  'assign_id', 'item_id', 'item_type', 'detail'
 ];
 
 // ============================================================================
@@ -70,6 +76,7 @@ function setupSheets() {
   ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
   ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
   ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
+  ensureSheet_(ss, SHEET_ASSIGN_PROG, ASSIGN_PROG_HEADERS, '#0f766e');
 
   // 自動產生 TOKEN_SECRET（若尚未設定）
   const props = PropertiesService.getScriptProperties();
@@ -101,7 +108,7 @@ function setupSheets() {
     Logger.log('提醒：尚未設定指令碼屬性 PACK_PASSWORD（原有班級解密密碼），請務必補上以自動解密教材。');
   }
 
-  Logger.log('初始化完成！已建立 Users / SessionsLog / ActivityLog 工作表。');
+  Logger.log('初始化完成！已建立 Users / SessionsLog / ActivityLog / QuizLog / Submissions / Assignments / AssignProgress 工作表。');
 }
 
 function ensureSheet_(ss, name, headers, headerColor) {
@@ -114,6 +121,16 @@ function ensureSheet_(ss, name, headers, headerColor) {
     sh.setFrozenRows(1);
     const range = sh.getRange(1, 1, 1, headers.length);
     range.setBackground(headerColor).setFontColor('#ffffff').setFontWeight('bold');
+  } else {
+    const lastCol = sh.getLastColumn();
+    const existing = sh.getRange(1, 1, 1, Math.max(1, lastCol)).getValues()[0].map(h => String(h).trim());
+    const missing = headers.filter(h => existing.indexOf(h) === -1);
+    if (missing.length) {
+      const startCol = lastCol + 1;
+      const range = sh.getRange(1, startCol, 1, missing.length);
+      range.setValues([missing]);
+      range.setBackground(headerColor).setFontColor('#ffffff').setFontWeight('bold');
+    }
   }
   return sh;
 }
@@ -170,6 +187,8 @@ function doPost(e) {
         return jsonOut_(handleAdminQuizStats_(body));
       case 'my_assignments':
         return jsonOut_(handleMyAssignments_(body));
+      case 'complete_assign_item':
+        return jsonOut_(handleCompleteAssignItem_(body));
       case 'admin_list_assignments':
         return jsonOut_(handleAdminListAssignments_(body));
       case 'admin_create_assignment':
@@ -1184,16 +1203,212 @@ function handleAdminQuizStats_(body) {
 }
 
 // ============================================================================
-// 教師功課任務派發與自動點名核對（Assignments × QuizLog）
+// 教師功課任務包派發與自動點名核對（Assignments × QuizLog × Submissions × AssignProgress）
 // ============================================================================
-function matchAssignmentAttempt_(assignRow, quizRow) {
-  if (String(quizRow.mode || '') !== String(assignRow.mode || '')) return false;
-  const aTopic = String(assignRow.topic || 'all');
-  if (aTopic !== 'all' && String(quizRow.topic || '') !== aTopic) return false;
+function sanitizeAssignmentItems_(rawItems, fallbackMode, fallbackTopic, fallbackMinPct) {
+  const ALLOWED = { drill: 1, question: 1, study: 1, mindmap: 1, timeline: 1, guide: 1, url: 1 };
+  const list = Array.isArray(rawItems) ? rawItems.slice(0, 15) : [];
+  const clean = [];
+
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i] || {};
+    const type = String(it.type || '').trim();
+    if (!ALLOWED[type]) continue;
+    const id = truncate_(String(it.id || ('it_' + (i + 1))).trim(), 32) || ('it_' + (i + 1));
+    const label = truncate_(String(it.label || '').trim(), 120);
+
+    if (type === 'drill') {
+      clean.push({
+        id: id,
+        type: 'drill',
+        mode: truncate_(String(it.mode || 'facts').trim(), 32),
+        topic: truncate_(String(it.topic || 'all').trim(), 32),
+        minPct: Math.max(0, Math.min(100, Math.round(Number(it.minPct != null ? it.minPct : 70)))),
+        label: label || '互動特訓'
+      });
+    } else if (type === 'question') {
+      const qid = truncate_(String(it.questionId || '').trim(), 60);
+      if (!qid) continue;
+      clean.push({
+        id: id,
+        type: 'question',
+        questionId: qid,
+        requireSubmit: it.requireSubmit !== false,
+        label: label || ('歷年試題 ' + qid)
+      });
+    } else if (type === 'study') {
+      const tid = truncate_(String(it.topicId || '').trim(), 40);
+      if (!tid) continue;
+      clean.push({
+        id: id,
+        type: 'study',
+        topicId: tid,
+        sectionId: truncate_(String(it.sectionId || '').trim(), 60),
+        label: label || '課題溫習筆記'
+      });
+    } else if (type === 'mindmap') {
+      const mid = truncate_(String(it.mapId || '').trim(), 40);
+      if (!mid) continue;
+      clean.push({
+        id: id,
+        type: 'mindmap',
+        mapId: mid,
+        label: label || ('課題腦圖 ' + mid)
+      });
+    } else if (type === 'timeline') {
+      clean.push({
+        id: id,
+        type: 'timeline',
+        topic: truncate_(String(it.topic || '').trim(), 32),
+        query: truncate_(String(it.query || '').trim(), 60),
+        label: label || '歷史時序表溫習'
+      });
+    } else if (type === 'guide') {
+      const paper = Number(it.paper) === 2 ? 2 : 1;
+      clean.push({
+        id: id,
+        type: 'guide',
+        paper: paper,
+        guideId: truncate_(String(it.guideId || '').trim(), 60),
+        label: label || (paper === 1 ? '卷一資料回應題技巧' : '卷二論述題技巧')
+      });
+    } else if (type === 'url') {
+      const u = truncate_(String(it.url || '').trim(), 500);
+      if (!/^https?:\/\//i.test(u)) continue;
+      clean.push({
+        id: id,
+        type: 'url',
+        url: u,
+        label: label || u
+      });
+    }
+  }
+
+  if (!clean.length && fallbackMode) {
+    clean.push({
+      id: 'legacy',
+      type: 'drill',
+      mode: String(fallbackMode || 'facts'),
+      topic: String(fallbackTopic || 'all'),
+      minPct: Math.max(0, Math.min(100, Math.round(Number(fallbackMinPct != null ? fallbackMinPct : 70)))),
+      label: ''
+    });
+  }
+  return clean;
+}
+
+function parseAssignmentItems_(assignRow) {
+  const raw = String(assignRow.items_json || '').trim();
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    } catch (e) {}
+  }
+  return [{
+    id: 'legacy',
+    type: 'drill',
+    mode: String(assignRow.mode || 'facts'),
+    topic: String(assignRow.topic || 'all'),
+    minPct: Number(assignRow.min_pct || 70),
+    label: ''
+  }];
+}
+
+function evaluateAssignmentForStudent_(assignRow, items, stuQuizzes, stuSubs, stuProgs) {
   const createdMs = parseTimeMs_(assignRow.created_at);
-  const quizMs = parseTimeMs_(quizRow.timestamp);
-  if (createdMs && quizMs && quizMs < createdMs - 60000) return false;
-  return true;
+  const assignId = String(assignRow.assign_id || '');
+  let doneCount = 0;
+  let anyStarted = false;
+  let primaryBestPct = null;
+  let primaryAttempts = 0;
+  let lastAt = '';
+
+  const itemStates = items.map(it => {
+    const out = Object.assign({}, it, { done: false, statusText: '' });
+
+    if (it.type === 'drill') {
+      const minPct = Number(it.minPct != null ? it.minPct : 70);
+      const aTopic = String(it.topic || 'all');
+      const hits = stuQuizzes.filter(q => {
+        if (String(q.mode || '') !== String(it.mode || '')) return false;
+        if (aTopic !== 'all' && String(q.topic || '') !== aTopic) return false;
+        const qMs = parseTimeMs_(q.timestamp);
+        if (createdMs && qMs && qMs < createdMs - 60000) return false;
+        return true;
+      });
+      if (hits.length) {
+        anyStarted = true;
+        let best = 0;
+        hits.forEach(h => {
+          const p = Number(h.pct || 0);
+          if (p > best) best = p;
+          if (parseTimeMs_(h.timestamp) > parseTimeMs_(lastAt)) lastAt = h.timestamp;
+        });
+        out.attempts = hits.length;
+        out.bestPct = best;
+        out.done = best >= minPct;
+        out.statusText = out.done ? ('已達標（最高 ' + best + '%）') : ('最高 ' + best + '%（需達 ' + minPct + '%）');
+        if (primaryBestPct === null || best > primaryBestPct) primaryBestPct = best;
+        primaryAttempts += hits.length;
+      } else {
+        out.attempts = 0;
+        out.bestPct = null;
+        out.statusText = '待完成（需達 ' + minPct + '%）';
+      }
+    } else if (it.type === 'question') {
+      const qid = String(it.questionId || '');
+      const subHits = stuSubs.filter(s => {
+        if (String(s.question_id || '') !== qid) return false;
+        const sMs = parseTimeMs_(s.timestamp);
+        if (createdMs && sMs && sMs < createdMs - 60000) return false;
+        return true;
+      });
+      const progHit = stuProgs.find(p => String(p.assign_id || '') === assignId && String(p.item_id || '') === String(it.id));
+      if (subHits.length) {
+        anyStarted = true;
+        const bestSub = subHits.reduce((a, b) => Number(b.auto_score || 0) >= Number(a.auto_score || 0) ? b : a, subHits[0]);
+        out.done = true;
+        out.wordCount = Number(bestSub.word_count || 0);
+        out.autoScore = Number(bestSub.auto_score || 0);
+        out.statusText = '已提交（' + out.wordCount + '字 · 體檢 ' + out.autoScore + '分）';
+        if (parseTimeMs_(bestSub.timestamp) > parseTimeMs_(lastAt)) lastAt = bestSub.timestamp;
+      } else if (it.requireSubmit === false && progHit) {
+        anyStarted = true;
+        out.done = true;
+        out.statusText = '已溫習檢視';
+        if (parseTimeMs_(progHit.timestamp) > parseTimeMs_(lastAt)) lastAt = progHit.timestamp;
+      } else {
+        out.statusText = it.requireSubmit === false ? '待檢視題目與範文' : '待提交作答（自動體檢）';
+      }
+    } else {
+      // study | mindmap | timeline | guide | url
+      const progHit = stuProgs.find(p => String(p.assign_id || '') === assignId && String(p.item_id || '') === String(it.id));
+      if (progHit) {
+        anyStarted = true;
+        out.done = true;
+        out.completedAt = progHit.timestamp;
+        out.statusText = it.type === 'url' ? '已開啟檢視' : '已溫習完成';
+        if (parseTimeMs_(progHit.timestamp) > parseTimeMs_(lastAt)) lastAt = progHit.timestamp;
+      } else {
+        out.statusText = it.type === 'url' ? '待開啟資源' : '待溫習';
+      }
+    }
+
+    if (out.done) doneCount++;
+    return out;
+  });
+
+  return {
+    items: itemStates,
+    doneCount: doneCount,
+    totalItems: items.length,
+    passed: items.length > 0 && doneCount === items.length,
+    started: anyStarted || doneCount > 0,
+    bestPct: primaryBestPct,
+    attempts: primaryAttempts,
+    lastAttemptAt: lastAt
+  };
 }
 
 function handleMyAssignments_(body) {
@@ -1206,8 +1421,13 @@ function handleMyAssignments_(body) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const aSheet = ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
   const qSheet = ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+  const sSheet = ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
+  const pSheet = ensureSheet_(ss, SHEET_ASSIGN_PROG, ASSIGN_PROG_HEADERS, '#0f766e');
 
   const myQuizzes = readTable_(qSheet).filter(r => String(r.username || '').trim().toLowerCase() === uname);
+  const mySubs = readTable_(sSheet).filter(r => String(r.username || '').trim().toLowerCase() === uname);
+  const myProgs = readTable_(pSheet).filter(r => String(r.username || '').trim().toLowerCase() === uname);
+
   const assigns = readTable_(aSheet).filter(a => {
     if (String(a.status || 'active').toLowerCase() !== 'active') return false;
     const c = String(a.class_name || 'ALL').trim();
@@ -1215,15 +1435,8 @@ function handleMyAssignments_(body) {
   });
 
   const out = assigns.reverse().map(a => {
-    const minPct = Number(a.min_pct || 70);
-    const hits = myQuizzes.filter(q => matchAssignmentAttempt_(a, q));
-    let bestPct = null;
-    let lastAt = '';
-    hits.forEach(h => {
-      const p = Number(h.pct || 0);
-      if (bestPct === null || p > bestPct) bestPct = p;
-      if (parseTimeMs_(h.timestamp) > parseTimeMs_(lastAt)) lastAt = h.timestamp;
-    });
+    const items = parseAssignmentItems_(a);
+    const ev = evaluateAssignmentForStudent_(a, items, myQuizzes, mySubs, myProgs);
     return {
       assignId: a.assign_id,
       createdAt: a.created_at,
@@ -1231,17 +1444,59 @@ function handleMyAssignments_(body) {
       title: a.title,
       mode: a.mode,
       topic: a.topic || 'all',
-      minPct: minPct,
+      minPct: Number(a.min_pct || 70),
       dueDate: String(a.due_date || ''),
       note: String(a.note || ''),
-      attempts: hits.length,
-      bestPct: bestPct,
-      passed: bestPct !== null && bestPct >= minPct,
-      lastAttemptAt: lastAt
+      items: ev.items,
+      doneCount: ev.doneCount,
+      totalItems: ev.totalItems,
+      attempts: ev.attempts,
+      bestPct: ev.bestPct,
+      passed: ev.passed,
+      lastAttemptAt: ev.lastAttemptAt
     };
   });
 
   return { ok: true, assignments: out };
+}
+
+function handleCompleteAssignItem_(body) {
+  const auth = verifyRequestAuth_(body.token);
+  if (!auth.ok) return auth;
+  const u = auth.user;
+
+  const assignId = truncate_(String(body.assignId || '').trim(), 40);
+  const itemId = truncate_(String(body.itemId || '').trim(), 40);
+  const itemType = truncate_(String(body.itemType || 'study').trim(), 24);
+  const detail = truncate_(String(body.detail || '').trim(), 160);
+
+  if (!assignId || !itemId) {
+    return { ok: false, error: 'MISSING_FIELDS', message: '缺少任務項目識別碼。' };
+  }
+  if (itemType === 'drill') {
+    return { ok: false, error: 'AUTO_VERIFIED_ONLY', message: '互動特訓項目須透過完成測驗達標自動核銷。' };
+  }
+
+  const now = nowIso_();
+  const uname = String(u.username || '').trim().toLowerCase();
+
+  return withLock_(function () {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ensureSheet_(ss, SHEET_ASSIGN_PROG, ASSIGN_PROG_HEADERS, '#0f766e');
+    const existing = readTable_(sh);
+    const already = existing.some(r =>
+      String(r.username || '').trim().toLowerCase() === uname &&
+      String(r.assign_id || '').trim() === assignId &&
+      String(r.item_id || '').trim() === itemId
+    );
+    if (!already) {
+      sh.appendRow([
+        'prg_' + randomHex_(6), now, u.username, u.name || u.username, u.class_name || '',
+        assignId, itemId, itemType, detail
+      ]);
+    }
+    return { ok: true, recorded: !already, timestamp: now };
+  });
 }
 
 function handleAdminCreateAssignment_(body) {
@@ -1250,15 +1505,23 @@ function handleAdminCreateAssignment_(body) {
 
   const className = truncate_(String(body.className || 'ALL').trim() || 'ALL', 40);
   const title = truncate_(String(body.title || '').trim(), 120);
-  const mode = truncate_(String(body.mode || 'facts').trim(), 40);
-  const topic = truncate_(String(body.topic || 'all').trim(), 40);
-  const minPct = Math.max(0, Math.min(100, Math.round(Number(body.minPct || 70))));
   const dueDate = truncate_(String(body.dueDate || '').trim(), 20);
-  const note = truncate_(String(body.note || '').trim(), 300);
+  const note = truncate_(String(body.note || '').trim(), 400);
 
   if (!title) {
     return { ok: false, error: 'MISSING_TITLE', message: '請填寫功課任務名稱。' };
   }
+
+  const items = sanitizeAssignmentItems_(body.items, body.mode, body.topic, body.minPct);
+  if (!items.length) {
+    return { ok: false, error: 'EMPTY_ITEMS', message: '請至少加入一項任務內容（課題筆記、腦圖、題目、技巧、特訓或外部網址）。' };
+  }
+
+  const firstDrill = items.find(it => it.type === 'drill');
+  const summaryMode = items.length === 1 && firstDrill ? firstDrill.mode : (items.length > 1 ? 'pack' : items[0].type);
+  const summaryTopic = firstDrill ? firstDrill.topic : (items[0].topicId || items[0].topic || 'all');
+  const summaryMinPct = firstDrill ? firstDrill.minPct : 0;
+  const itemsJson = truncate_(JSON.stringify(items), 8000);
 
   const now = nowIso_();
   const assignId = 'asg_' + randomHex_(6);
@@ -1266,12 +1529,25 @@ function handleAdminCreateAssignment_(body) {
   withLock_(function () {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
-    sh.appendRow([
-      assignId, now, className, title, mode, topic, minPct, dueDate, 'active', note, auth.user.username || 'teacher'
-    ]);
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+    const rowObj = {
+      assign_id: assignId,
+      created_at: now,
+      class_name: className,
+      title: title,
+      mode: summaryMode,
+      topic: summaryTopic,
+      min_pct: summaryMinPct,
+      due_date: dueDate,
+      status: 'active',
+      note: note,
+      created_by: auth.user.username || 'teacher',
+      items_json: itemsJson
+    };
+    sh.appendRow(headers.map(h => rowObj[h] !== undefined ? rowObj[h] : ''));
   });
 
-  return { ok: true, assignId: assignId, createdAt: now };
+  return { ok: true, assignId: assignId, createdAt: now, itemCount: items.length };
 }
 
 function handleAdminUpdateAssignment_(body) {
@@ -1311,10 +1587,14 @@ function handleAdminListAssignments_(body) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const aSheet = ensureSheet_(ss, SHEET_ASSIGN, ASSIGN_HEADERS, '#4338ca');
   const qSheet = ensureSheet_(ss, SHEET_QUIZ, QUIZ_HEADERS, '#145d4d');
+  const sSheet = ensureSheet_(ss, SHEET_SUBS, SUBS_HEADERS, '#8a5205');
+  const pSheet = ensureSheet_(ss, SHEET_ASSIGN_PROG, ASSIGN_PROG_HEADERS, '#0f766e');
   const uSheet = ss.getSheetByName(SHEET_USERS);
 
   const assigns = readTable_(aSheet);
   const quizzes = readTable_(qSheet);
+  const subs = readTable_(sSheet);
+  const progs = readTable_(pSheet);
   const students = readTable_(uSheet).filter(u =>
     String(u.role || '').toLowerCase() !== 'teacher' &&
     String(u.status || 'active').toLowerCase() === 'active'
@@ -1322,9 +1602,15 @@ function handleAdminListAssignments_(body) {
 
   const classes = Array.from(new Set(students.map(u => String(u.class_name || '').trim()).filter(Boolean))).sort();
 
+  // Pre-group by lowercase username for fast lookup
+  const qByU = {}, sByU = {}, pByU = {};
+  quizzes.forEach(r => { const k = String(r.username || '').trim().toLowerCase(); (qByU[k] = qByU[k] || []).push(r); });
+  subs.forEach(r => { const k = String(r.username || '').trim().toLowerCase(); (sByU[k] = sByU[k] || []).push(r); });
+  progs.forEach(r => { const k = String(r.username || '').trim().toLowerCase(); (pByU[k] = pByU[k] || []).push(r); });
+
   const out = assigns.reverse().map(a => {
     const targetClass = String(a.class_name || 'ALL').trim();
-    const minPct = Number(a.min_pct || 70);
+    const items = parseAssignmentItems_(a);
     const targetStudents = students.filter(s => targetClass === 'ALL' || !targetClass || String(s.class_name || '').trim() === targetClass);
 
     const passedList = [];
@@ -1333,16 +1619,21 @@ function handleAdminListAssignments_(body) {
 
     targetStudents.forEach(s => {
       const un = String(s.username || '').trim().toLowerCase();
-      const hits = quizzes.filter(q => String(q.username || '').trim().toLowerCase() === un && matchAssignmentAttempt_(a, q));
-      const label = { username: s.username, name: s.name || s.username, className: s.class_name || '' };
-      if (!hits.length) {
-        missingList.push(label);
+      const ev = evaluateAssignmentForStudent_(a, items, qByU[un] || [], sByU[un] || [], pByU[un] || []);
+      const label = {
+        username: s.username,
+        name: s.name || s.username,
+        className: s.class_name || '',
+        doneCount: ev.doneCount,
+        totalItems: ev.totalItems,
+        bestPct: ev.bestPct
+      };
+      if (ev.passed) {
+        passedList.push(label);
+      } else if (ev.started) {
+        triedNotPassedList.push(label);
       } else {
-        const bestPct = Math.max.apply(null, hits.map(h => Number(h.pct || 0)));
-        label.bestPct = bestPct;
-        label.attempts = hits.length;
-        if (bestPct >= minPct) passedList.push(label);
-        else triedNotPassedList.push(label);
+        missingList.push(label);
       }
     });
 
@@ -1354,10 +1645,11 @@ function handleAdminListAssignments_(body) {
       title: a.title,
       mode: a.mode,
       topic: a.topic || 'all',
-      minPct: minPct,
+      minPct: Number(a.min_pct || 0),
       dueDate: String(a.due_date || ''),
       status: String(a.status || 'active'),
       note: String(a.note || ''),
+      items: items,
       totalStudents: total,
       passedCount: passedList.length,
       triedNotPassedCount: triedNotPassedList.length,
