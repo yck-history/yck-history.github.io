@@ -384,7 +384,7 @@
           <span>→</span>
         </button>
         <button class="hp-core-card" data-nav="cartoons">
-          <div><span class="tag gold">05 · 新增活體漫畫</span><h3>🎞️ 政治漫畫動畫室（16 幅真圖）</h3><p>一戰、戰間期／二戰、戰後秩序與冷戰公有領域名作原畫微動，附 48 題紅箭頭指圖自動特訓。</p></div>
+          <div><span class="tag gold">05 · 真圖＋原創版畫</span><h3>🎞️ 政治漫畫動畫室（24 幅活體漫畫）</h3><p>16 幅公有領域真圖＋8 幅常考專題原創復古版畫，涵蓋兩戰、冷戰、歐洲統合及中港日，附 72 題指圖特訓。</p></div>
           <span>→</span>
         </button>
       </div>

@@ -1,17 +1,20 @@
-/* 歷史研習室 — 政治漫畫動畫室（16 幅公有領域原畫拆層・活體微動 ＋ 指圖自動評分特訓） */
+/* 歷史研習室 — 政治漫畫動畫室（16 幅公有領域真圖 ＋ 8 幅原創復古版畫・活體微動 ＋ 指圖自動評分特訓） */
 (function () {
   'use strict';
 
   const STORAGE_KEY = 'hl_cartoons_v1';
   const ERAS = [
-    { id: 'all', label: '全部 16 幅' },
+    { id: 'all', label: '全部課題' },
     { id: 'wwi', label: '一戰背景與爆發' },
     { id: 'interwar', label: '戰間期與二戰' },
-    { id: 'postwar', label: '戰後秩序與重建' },
-    { id: 'coldwar', label: '冷戰對峙與危機' }
+    { id: 'postwar', label: '戰後秩序與衝突' },
+    { id: 'coldwar', label: '冷戰對峙與危機' },
+    { id: 'europe', label: '歐洲經濟統合' },
+    { id: 'eastasia', label: '東亞現代化（中・港・日）' }
   ];
 
   let eraFilter = 'all';
+  let sourceFilter = 'all'; // 'all' | 'archival' | 'original'
   let activeId = null;     // null = gallery view, string = studio view
   let panelMode = 'explore'; // 'explore' | 'quiz'
   let activeHotspotId = null;
@@ -137,23 +140,43 @@
         out += `<span class="cp-fx-spark" style="left:78.5%;top:62.5%"></span>
                 <span class="cp-fx-puff" style="left:79%;top:58%;animation-delay:0.3s"></span>
                 <span class="cp-fx-puff" style="left:80%;top:54%;animation-delay:1.6s"></span>`;
+      } else if (fx === 'spark_nuke') {
+        out += `<span class="cp-fx-spark" style="left:50.6%;top:57.5%"></span>`;
+      } else if (fx === 'smoke_train') {
+        out += `<span class="cp-fx-puff" style="left:24%;top:26%;animation-delay:0s"></span>
+                <span class="cp-fx-puff" style="left:32%;top:22%;animation-delay:1.0s"></span>
+                <span class="cp-fx-puff" style="left:41%;top:19%;animation-delay:2.1s"></span>`;
+      } else if (fx === 'smoke_tank') {
+        out += `<span class="cp-fx-puff" style="left:39%;top:31%;animation-delay:0s"></span>
+                <span class="cp-fx-puff" style="left:31%;top:25%;animation-delay:1.0s"></span>
+                <span class="cp-fx-puff" style="left:22%;top:20%;animation-delay:2.0s"></span>`;
+      } else if (fx === 'smoke_hk') {
+        out += `<span class="cp-fx-puff" style="left:13%;top:39%;animation-delay:0s"></span>
+                <span class="cp-fx-puff" style="left:16%;top:36%;animation-delay:1.3s"></span>`;
       }
     }
     return out;
   }
 
-  // Render Gallery View (All 16 Cartoons)
+  // Render Gallery View (All 24 Cartoons: 16 Public Domain + 8 Original Woodcuts)
   function renderGallery() {
     const list = getCatalog();
     const prog = loadProgress();
-    const filtered = eraFilter === 'all' ? list : list.filter(c => c.era === eraFilter);
+    const archivalCnt = list.filter(c => c.sourceKind !== 'original').length;
+    const originalCnt = list.filter(c => c.sourceKind === 'original').length;
+
+    const bySource = sourceFilter === 'all'
+      ? list
+      : list.filter(c => sourceFilter === 'original' ? c.sourceKind === 'original' : c.sourceKind !== 'original');
+    const filtered = eraFilter === 'all' ? bySource : bySource.filter(c => c.era === eraFilter);
+
     const totalQs = list.reduce((s, c) => s + (c.questions ? c.questions.length : 0), 0);
     const completedCount = list.filter(c => prog[c.id] && prog[c.id].best >= (c.questions ? c.questions.length : 3)).length;
     const attemptedCount = list.filter(c => prog[c.id] && prog[c.id].attempts > 0).length;
 
     const eraCounts = {};
     for (const e of ERAS) {
-      eraCounts[e.id] = e.id === 'all' ? list.length : list.filter(c => c.era === e.id).length;
+      eraCounts[e.id] = e.id === 'all' ? bySource.length : bySource.filter(c => c.era === e.id).length;
     }
 
     return `
@@ -161,11 +184,11 @@
         <div>
           <div class="cp-hero-badges">
             <span class="cp-badge gold">✨ 原畫拆層・活體微動</span>
-            <span class="cp-badge">公有領域真實歷史漫畫（1890–1964）</span>
-            <span class="cp-badge">HKDSE 卷一 DBQ 指圖特訓</span>
+            <span class="cp-badge">📜 ${archivalCnt} 幅公有領域歷史真圖</span>
+            <span class="cp-badge">🖋️ ${originalCnt} 幅常考課題原創復古版畫</span>
           </div>
           <h1>🎞️ 政治漫畫動畫室</h1>
-          <p>精選 ${list.length} 幅橫跨一戰、戰間期／二戰、戰後秩序及冷戰的公有領域真實歷史漫畫，把畫中關鍵人物與物件拆層賦予微動效果；點擊圖上標記拆解象徵意義，並即時完成「紅箭頭指圖」自動計分練習。</p>
+          <p>混搭收錄 <strong>${archivalCnt} 幅公有領域真實歷史漫畫</strong> 與 <strong>${originalCnt} 幅原創復古銅版畫</strong>，全面覆蓋 HKDSE 兩次大戰、戰後秩序、冷戰、歐洲統合及中港日現代化核心考點；每幅皆設活體微動、特徵拆解及「紅箭頭指圖」自動計分練習。</p>
         </div>
         <div class="cp-hero-stats">
           <div class="cp-stat-pill"><b>${list.length}</b><small>幅活體漫畫</small></div>
@@ -174,17 +197,25 @@
         </div>
       </section>
 
+      <div class="cp-source-bar">
+        <span class="small muted" style="font-weight:700">史料類型：</span>
+        <button type="button" class="cp-src-btn ${sourceFilter === 'all' ? 'active' : ''}" data-cp-src="all">全部混搭（${list.length}）</button>
+        <button type="button" class="cp-src-btn ${sourceFilter === 'archival' ? 'active' : ''}" data-cp-src="archival">📜 公有領域歷史真圖（${archivalCnt}）</button>
+        <button type="button" class="cp-src-btn ${sourceFilter === 'original' ? 'active' : ''}" data-cp-src="original">🖋️ 原創復古版畫補缺（${originalCnt}）</button>
+      </div>
+
       <div class="cp-filter-bar">
-        <div class="cp-era-pills" role="tablist" aria-label="篩選歷史時代">
+        <div class="cp-era-pills" role="tablist" aria-label="篩選歷史課題">
           ${ERAS.map(e => `<button type="button" class="cp-era-btn ${eraFilter === e.id ? 'active' : ''}" data-cp-era="${e.id}">${safeEsc(e.label)}（${eraCounts[e.id]}）</button>`).join('')}
         </div>
         <div class="small muted">已練習 ${attemptedCount} / ${list.length} 幅 · 全部附 HKDSE 滿分示範句與跨課題連結</div>
       </div>
 
       <div class="cp-gallery">
-        ${filtered.map(c => {
+        ${filtered.length ? filtered.map(c => {
           const p = prog[c.id];
           const qLen = (c.questions || []).length;
+          const isOrig = c.sourceKind === 'original';
           const scoreBadge = p
             ? `<span class="cp-card-score ${p.best < qLen ? 'partial' : ''}">${p.best >= qLen ? '✅ 滿分' : '📝 最高'} ${p.best}/${qLen}</span>`
             : '';
@@ -194,6 +225,7 @@
                 <img src="${safeEsc(c.bg)}" alt="${safeEsc(c.zhTitle)}" loading="lazy">
                 <span class="cp-card-era era-${safeEsc(c.era)}">${safeEsc(c.year)} · ${safeEsc(c.eraLabel)}</span>
                 ${scoreBadge}
+                <span class="cp-source-badge ${isOrig ? 'is-original' : ''}">${isOrig ? '🖋️ 原創版畫' : '📜 歷史真圖'}</span>
                 <span class="cp-card-live">● 活體微動</span>
               </div>
               <div class="cp-card-body">
@@ -207,7 +239,7 @@
               </div>
             </article>
           `;
-        }).join('')}
+        }).join('') : '<div class="empty">此史料類型與課題組合暫無漫畫，請切換「全部混搭」或「全部課題」。</div>'}
       </div>
     `;
   }
@@ -325,7 +357,8 @@
     return `
       <div class="cp-studio-top">
         <div class="cp-studio-nav">
-          <button type="button" data-cp-back="1">← 返回 16 幅漫畫總覽</button>
+          <button type="button" data-cp-back="1">← 返回 ${list.length} 幅漫畫總覽</button>
+          <span class="tag ${c.sourceKind === 'original' ? 'gold' : ''}">${c.sourceKind === 'original' ? '🖋️ 原創復古版畫' : '📜 公有領域真圖'}</span>
           <span class="tag">${safeEsc(c.eraLabel)} · ${safeEsc(c.year)}</span>
           <span class="tag teal">${safeEsc(c.themeTag || '')}</span>
         </div>
@@ -436,9 +469,9 @@
     const strip = document.createElement('section');
     strip.className = 'cp-study-strip noprint';
     strip.innerHTML = `
-      <h3>🎞️ 本課題精選「活體微動」真實歷史漫畫（${matches.length} 幅）</h3>
+      <h3>🎞️ 本課題精選「活體微動」政治漫畫（${matches.length} 幅｜歷史真圖＋原創版畫）</h3>
       <div class="cp-strip-row">
-        ${matches.map(c => `<button type="button" class="cp-strip-btn" data-open-cartoon="${safeEsc(c.id)}">🎞️ ${safeEsc(c.shortTitle)} →</button>`).join('')}
+        ${matches.map(c => `<button type="button" class="cp-strip-btn" data-open-cartoon="${safeEsc(c.id)}">${c.sourceKind === 'original' ? '🖋️' : '📜'} ${safeEsc(c.shortTitle)} →</button>`).join('')}
       </div>
     `;
     const firstH = appEl.querySelector('.head, h1');
@@ -460,10 +493,10 @@
       }
       const kws = c.timelineMatch || [];
       if (kws.some(k => k && hay.includes(k))) {
-        // Also ensure reasonable year proximity (+/- 6 years) to avoid false hits
-        const cy = Number(c.year) || 0;
-        const ey = Number(yr) || 0;
-        if (!cy || !ey || Math.abs(cy - ey) <= 6) return c;
+        const cy = parseInt(c.year, 10) || 0;
+        const ey = parseInt(yr, 10) || 0;
+        const span = c.sourceKind === 'original' ? 25 : 6;
+        if (!cy || !ey || Math.abs(cy - ey) <= span) return c;
       }
     }
     return null;
@@ -498,6 +531,11 @@
     const b = e.target.closest('button');
     if (b && b.dataset) {
       const d = b.dataset;
+      if (d.cpSrc) {
+        sourceFilter = d.cpSrc;
+        render();
+        return;
+      }
       if (d.cpEra) {
         eraFilter = d.cpEra;
         render();
