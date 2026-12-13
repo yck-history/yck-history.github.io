@@ -1206,7 +1206,7 @@ function handleAdminQuizStats_(body) {
 // 教師功課任務包派發與自動點名核對（Assignments × QuizLog × Submissions × AssignProgress）
 // ============================================================================
 function sanitizeAssignmentItems_(rawItems, fallbackMode, fallbackTopic, fallbackMinPct) {
-  const ALLOWED = { drill: 1, question: 1, study: 1, mindmap: 1, timeline: 1, guide: 1, url: 1 };
+  const ALLOWED = { drill: 1, cartoon: 1, question: 1, study: 1, mindmap: 1, timeline: 1, guide: 1, url: 1 };
   const list = Array.isArray(rawItems) ? rawItems.slice(0, 15) : [];
   const clean = [];
 
@@ -1225,6 +1225,15 @@ function sanitizeAssignmentItems_(rawItems, fallbackMode, fallbackTopic, fallbac
         topic: truncate_(String(it.topic || 'all').trim(), 32),
         minPct: Math.max(0, Math.min(100, Math.round(Number(it.minPct != null ? it.minPct : 70)))),
         label: label || '互動特訓'
+      });
+    } else if (type === 'cartoon') {
+      const cid = truncate_(String(it.cartoonId || '').trim(), 48);
+      if (!cid) continue;
+      clean.push({
+        id: id,
+        type: 'cartoon',
+        cartoonId: cid,
+        label: label || ('活體政治漫畫 ' + cid)
       });
     } else if (type === 'question') {
       const qid = truncate_(String(it.questionId || '').trim(), 60);
@@ -1673,6 +1682,7 @@ function moduleLabel_(m) {
     trainer: '範文練習室',
     facts: '史實多用途卡',
     timeline: '歷史時序表',
+    cartoons: '政治漫畫動畫室',
     mindmaps: '課題腦圖',
     study: '課題溫習室',
     bank: '歷年題庫',

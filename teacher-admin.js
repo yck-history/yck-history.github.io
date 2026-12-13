@@ -10,6 +10,7 @@
     trainer: '範文練習室',
     facts: '史實多用途卡',
     timeline: '歷史時序表',
+    cartoons: '政治漫畫動畫室',
     mindmaps: '課題腦圖',
     study: '課題溫習室',
     bank: '歷年題庫',
@@ -26,7 +27,8 @@
     explain: '敘事→解釋辨析',
     evidence: '選材對題判別',
     dbq_trap: 'DBQ 推論陷阱快測',
-    sort: '年代先後排序'
+    sort: '年代先後排序',
+    cartoon: '政治漫畫指圖特訓'
   };
 
   const DRILL_TOPIC_LABELS = {
@@ -70,6 +72,7 @@
 
   const ITEM_META = {
     drill:    { icon: '⚡', label: '互動特訓' },
+    cartoon:  { icon: '🎞️', label: '活體漫畫' },
     study:    { icon: '📘', label: '課題筆記' },
     mindmap:  { icon: '🧠', label: '課題腦圖' },
     question: { icon: '✍️', label: '歷年試題' },
@@ -818,6 +821,19 @@
         </div>` : '<p class="small muted">教材資料載入後即可選擇課題與章節。</p>';
     }
 
+    if (asgBuilderTab === 'cartoon') {
+      const carts = (window.HLCartoons && typeof window.HLCartoons.getAll === 'function') ? window.HLCartoons.getAll() : [];
+      return carts.length ? `
+        <label>選擇活體微動歷史漫畫（共 ${carts.length} 幅公有領域真圖，每幅附 3 題指圖自動評分）
+          <select id="asgCartoonSelect">
+            ${carts.map(c => `<option value="${safeEsc(c.id)}">[${safeEsc(c.eraLabel)} · ${safeEsc(c.year)}] ${safeEsc(c.zhTitle)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="actions" style="margin:10px 0 0">
+          <button type="button" data-asg-add="cartoon">＋ 加入此活體漫畫到清單</button>
+        </div>` : '<p class="small muted">漫畫資料庫載入中。</p>';
+    }
+
     if (asgBuilderTab === 'mindmap') {
       return `
         <label>選擇高清課題腦圖（全套 25 張）
@@ -890,6 +906,7 @@
 
     const builderTabs = [
       ['drill', '⚡ 互動特訓'],
+      ['cartoon', '🎞️ 活體漫畫'],
       ['study', '📘 課題／章節'],
       ['mindmap', '🧠 課題腦圖'],
       ['question', '✍️ 歷年試題'],
@@ -1494,6 +1511,14 @@
         asgDraft.items.push({
           id: newId, type: 'drill', mode, topic, minPct,
           label: `${DRILL_MODE_LABELS[mode] || mode}（${DRILL_TOPIC_LABELS[topic] || topic}）`
+        });
+      } else if (kind === 'cartoon') {
+        const cid = document.getElementById('asgCartoonSelect')?.value || '';
+        const cObj = (window.HLCartoons && typeof window.HLCartoons.getById === 'function') ? window.HLCartoons.getById(cid) : null;
+        if (!cObj) { alert('請先選擇一幅活體政治漫畫。'); return; }
+        asgDraft.items.push({
+          id: newId, type: 'cartoon', cartoonId: cObj.id,
+          label: `${cObj.shortTitle}（活體漫畫＋指圖特訓）`
         });
       } else if (kind === 'study') {
         const topics = (typeof D !== 'undefined' && D && Array.isArray(D.studyTopics)) ? D.studyTopics : [];
