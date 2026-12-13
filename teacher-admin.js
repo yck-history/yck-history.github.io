@@ -824,9 +824,9 @@
     if (asgBuilderTab === 'cartoon') {
       const carts = (window.HLCartoons && typeof window.HLCartoons.getAll === 'function') ? window.HLCartoons.getAll() : [];
       return carts.length ? `
-        <label>選擇活體微動歷史漫畫（共 ${carts.length} 幅公有領域真圖，每幅附 3 題指圖自動評分）
+        <label>選擇活體微動政治漫畫（共 ${carts.length} 幅｜公有領域真圖＋原創復古版畫，每幅附 3 題指圖自動評分）
           <select id="asgCartoonSelect">
-            ${carts.map(c => `<option value="${safeEsc(c.id)}">[${safeEsc(c.eraLabel)} · ${safeEsc(c.year)}] ${safeEsc(c.zhTitle)}</option>`).join('')}
+            ${carts.map(c => `<option value="${safeEsc(c.id)}">${c.sourceKind === 'original' ? '[原創版畫]' : '[歷史真圖]'} [${safeEsc(c.eraLabel)} · ${safeEsc(c.year)}] ${safeEsc(c.zhTitle)}</option>`).join('')}
           </select>
         </label>
         <div class="actions" style="margin:10px 0 0">
