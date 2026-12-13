@@ -253,7 +253,7 @@
         ${!hideTitle && e.impact ? `<p class="tl-mini-impact">${safeEsc(e.impact)}</p>` : ''}
         <div class="tl-card-foot" style="margin-top:4px">
           ${t && s ? `<button class="noprint" style="font-size:12px;padding:4px 9px" data-study-topic="${safeEsc(t.id)}" data-study-section="${safeEsc(s.id)}">筆記 →</button>` : ''}
-          ${matchedCartoon ? `<button class="tl-cartoon-btn noprint" data-open-cartoon="${safeEsc(matchedCartoon.id)}">🎞️ 活體漫畫 →</button>` : ''}
+          ${matchedCartoon ? `<button class="tl-cartoon-btn noprint" data-open-cartoon="${safeEsc(matchedCartoon.id)}">🎞️ 漫畫微動畫 →</button>` : ''}
           ${!hideTitle ? `<details class="time-source"><summary>原筆記摘錄</summary><p>${safeStudyText(e.excerpt)}</p><small>${safeEsc(e.source)} · ${safeEsc(e.loc)}</small></details>` : ''}
         </div>
       </article>`;
@@ -277,7 +277,7 @@
         ${!hideTitle && relQs.length ? `<div class="tl-related-qs noprint"><span class="tl-related-label">關聯歷屆題：</span>${relQs.map(r => `<button class="tl-q-btn" data-open="${safeEsc(r.id)}" title="${safeEsc(r.title)}">${r.year} 卷${r.paper === 1 ? '一' : '二'} Q${safeEsc(r.q)} →</button>`).join('')}</div>` : ''}
         <div class="tl-card-foot">
           ${t && s ? `<button class="noprint" data-study-topic="${safeEsc(t.id)}" data-study-section="${safeEsc(s.id)}">閱讀筆記及相關題目 →</button>` : ''}
-          ${matchedCartoon ? `<button class="tl-cartoon-btn noprint" data-open-cartoon="${safeEsc(matchedCartoon.id)}">🎞️ 活體漫畫：${safeEsc(matchedCartoon.shortTitle)} →</button>` : ''}
+          ${matchedCartoon ? `<button class="tl-cartoon-btn noprint" data-open-cartoon="${safeEsc(matchedCartoon.id)}">🎞️ 漫畫微動畫：${safeEsc(matchedCartoon.shortTitle)} →</button>` : ''}
           ${!hideTitle ? `<details class="time-source"><summary>核對筆記摘錄</summary><p>${safeStudyText(e.excerpt)}</p><small>${safeEsc(e.source)} · ${safeEsc(e.loc)}</small></details>` : ''}
         </div>
       </div>

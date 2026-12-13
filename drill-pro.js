@@ -22,7 +22,7 @@
     evidence: '選材對題判別',
     dbq_trap: 'DBQ 推論陷阱快測',
     sort: '年代先後排序',
-    cartoon: '政治漫畫指圖特訓',
+    cartoon: '歷史漫畫指圖特訓',
     wrong_retry: '個人錯題清零重測'
   };
 
