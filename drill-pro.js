@@ -22,6 +22,7 @@
     evidence: '選材對題判別',
     dbq_trap: 'DBQ 推論陷阱快測',
     sort: '年代先後排序',
+    cartoon: '政治漫畫指圖特訓',
     wrong_retry: '個人錯題清零重測'
   };
 
@@ -1784,6 +1785,12 @@
         weakestTopic: tList.length ? tList[0] : null,
         subCount: subs.length
       };
+    },
+    recordExternalQuiz: function (entry) {
+      return recordQuizResult(entry);
+    },
+    addWrongQuestion: function (q, mode) {
+      return addWrongQuestion(q, mode);
     }
   };
 

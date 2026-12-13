@@ -7,7 +7,8 @@
     explain: '敘事→解釋辨析',
     evidence: '選材對題判別',
     dbq_trap: 'DBQ 推論陷阱快測',
-    sort: '年代先後排序'
+    sort: '年代先後排序',
+    cartoon: '政治漫畫指圖特訓'
   };
 
   const TOPIC_LABELS = {
@@ -175,6 +176,19 @@
       }
     }
 
+    // 5. 政治漫畫動畫室
+    if (window.HLCartoons && typeof window.HLCartoons.getAll === 'function') {
+      const cHits = window.HLCartoons.getAll().filter(c =>
+        [c.year, c.zhTitle, c.enTitle, c.artist, c.themeTag, c.summary, (c.timelineMatch || []).join(' ')].join(' ').toLowerCase().includes(q)
+      ).slice(0, 5);
+      if (cHits.length) {
+        html.push(`<div class="hp-sr-group"><h4>🎞️ 政治漫畫動畫室（${cHits.length} 幅相符）</h4>${cHits.map(c =>
+          `<button class="hp-sr-item" data-hp-go-cartoon="${safeEsc(c.id)}">
+            <div><b>${safeEsc(c.year)} · ${safeEsc(c.zhTitle)}</b><small>原畫拆層活體微動 ＋ 指圖自動評分特訓</small></div><span>→</span>
+          </button>`).join('')}</div>`);
+      }
+    }
+
     box.innerHTML = html.length ? html.join('') : '<div class="empty">找不到相符內容，建議改用更簡短的史實關鍵字（如年份、人物或條約名）。</div>';
   }
 
@@ -228,9 +242,10 @@
       : [];
     const lastDraftRec = draftedIds.length && typeof R !== 'undefined' ? R.find(x => x.id === draftedIds[draftedIds.length - 1]) : null;
 
-    const ITEM_ICONS = { drill: '⚡', study: '📘', mindmap: '🧠', question: '✍️', guide: '🎯', timeline: '📅', url: '🔗' };
+    const ITEM_ICONS = { drill: '⚡', cartoon: '🎞️', study: '📘', mindmap: '🧠', question: '✍️', guide: '🎯', timeline: '📅', url: '🔗' };
     const ITEM_BTN_LABELS = {
       drill: it => it.done ? '再練刷新高分' : '開始特訓 →',
+      cartoon: it => it.done ? '重溫漫畫特訓' : '開啟活體漫畫 →',
       study: it => it.done ? '重溫筆記' : '前往溫習 →',
       mindmap: it => it.done ? '重看腦圖' : '開啟腦圖 →',
       question: it => it.done ? '檢視題目' : (it.requireSubmit === false ? '檢視範文 →' : '前往作答 →'),
@@ -368,6 +383,10 @@
           <div><span class="tag gold">04 · 即時計分</span><h3>互動特訓中心（5 大模式）</h3><p>史實快閃、敘事→解釋、選材判別、DBQ 陷阱快測與年代排序，提交即出分。</p></div>
           <span>→</span>
         </button>
+        <button class="hp-core-card" data-nav="cartoons">
+          <div><span class="tag gold">05 · 新增活體漫畫</span><h3>🎞️ 政治漫畫動畫室（16 幅真圖）</h3><p>一戰、戰間期／二戰、戰後秩序與冷戰公有領域名作原畫微動，附 48 題紅箭頭指圖自動特訓。</p></div>
+          <span>→</span>
+        </button>
       </div>
     `;
   }
@@ -412,6 +431,15 @@
         const cardBtn = document.querySelector(`[data-mm-open="${d.hpGoMm}"]`);
         if (cardBtn) cardBtn.click();
       }, 60);
+      return;
+    }
+    if (d.hpGoCartoon) {
+      closeGlobalSearch();
+      if (window.HLCartoons && typeof window.HLCartoons.open === 'function') {
+        window.HLCartoons.open(d.hpGoCartoon, false);
+      } else if (typeof go === 'function') {
+        go('cartoons');
+      }
       return;
     }
     if (d.hpGoTl) {
@@ -475,6 +503,11 @@
         if (window.HLDrill && typeof window.HLDrill.launch === 'function') {
           window.HLDrill.launch(it.mode || 'facts', it.topic || 'all');
         } else if (typeof go === 'function') go('drill');
+      } else if (it.type === 'cartoon') {
+        recordItemDone();
+        if (window.HLCartoons && typeof window.HLCartoons.open === 'function' && it.cartoonId) {
+          window.HLCartoons.open(it.cartoonId, false);
+        } else if (typeof go === 'function') go('cartoons');
       } else if (it.type === 'study') {
         recordItemDone();
         if (typeof studyTopicId !== 'undefined') {
