@@ -1,4 +1,4 @@
-/* 歷史研習室 — 政治漫畫動畫室（16 幅公有領域真圖 ＋ 8 幅原創復古版畫・活體微動 ＋ 指圖自動評分特訓） */
+/* 歷史研習室 — 歷史漫畫動畫室（16 幅公有領域真圖 ＋ 8 幅原創復古版畫・微動畫 ＋ 指圖自動評分特訓） */
 (function () {
   'use strict';
 
@@ -183,15 +183,15 @@
       <section class="cp-hero">
         <div>
           <div class="cp-hero-badges">
-            <span class="cp-badge gold">✨ 原畫拆層・活體微動</span>
+            <span class="cp-badge gold">✨ 原畫拆層・微動畫</span>
             <span class="cp-badge">📜 ${archivalCnt} 幅公有領域歷史真圖</span>
             <span class="cp-badge">🖋️ ${originalCnt} 幅常考課題原創復古版畫</span>
           </div>
-          <h1>🎞️ 政治漫畫動畫室</h1>
-          <p>混搭收錄 <strong>${archivalCnt} 幅公有領域真實歷史漫畫</strong> 與 <strong>${originalCnt} 幅原創復古銅版畫</strong>，全面覆蓋 HKDSE 兩次大戰、戰後秩序、冷戰、歐洲統合及中港日現代化核心考點；每幅皆設活體微動、特徵拆解及「紅箭頭指圖」自動計分練習。</p>
+          <h1>🎞️ 歷史漫畫動畫室</h1>
+          <p>混搭收錄 <strong>${archivalCnt} 幅公有領域真實歷史漫畫</strong> 與 <strong>${originalCnt} 幅原創復古銅版畫</strong>，全面覆蓋 HKDSE 兩次大戰、戰後秩序、冷戰、歐洲統合及中港日現代化核心考點；每幅皆設原畫微動畫、特徵拆解及「紅箭頭指圖」自動計分練習。</p>
         </div>
         <div class="cp-hero-stats">
-          <div class="cp-stat-pill"><b>${list.length}</b><small>幅活體漫畫</small></div>
+          <div class="cp-stat-pill"><b>${list.length}</b><small>幅微動畫漫畫</small></div>
           <div class="cp-stat-pill"><b>${totalQs}</b><small>題指圖特訓</small></div>
           <div class="cp-stat-pill"><b>${completedCount}/${list.length}</b><small>滿分通關</small></div>
         </div>
@@ -226,7 +226,7 @@
                 <span class="cp-card-era era-${safeEsc(c.era)}">${safeEsc(c.year)} · ${safeEsc(c.eraLabel)}</span>
                 ${scoreBadge}
                 <span class="cp-source-badge ${isOrig ? 'is-original' : ''}">${isOrig ? '🖋️ 原創版畫' : '📜 歷史真圖'}</span>
-                <span class="cp-card-live">● 活體微動</span>
+                <span class="cp-card-live">● 微動畫</span>
               </div>
               <div class="cp-card-body">
                 <h3 class="cp-card-title">${safeEsc(c.zhTitle)}</h3>
@@ -333,7 +333,7 @@
           <button type="button" class="primary" style="width:100%;padding:10px" data-cp-next-q="1">
             ${quiz.idx < questions.length - 1 ? '下一題 →' : '查看總分並儲存紀錄 →'}
           </button>
-        ` : `<div class="small muted">👆 請細看左方活體漫畫中<strong>跳動紅箭頭</strong>所指的特徵，選出最符合史實與漫畫家觀點的答案。</div>`}
+        ` : `<div class="small muted">👆 請細看左方微動畫漫畫中<strong>跳動紅箭頭</strong>所指的特徵，選出最符合史實與漫畫家觀點的答案。</div>`}
       `;
     } else if (quiz && quiz.finished) {
       const score = quiz.answers.reduce((acc, a, i) => acc + (a === questions[i].ans ? 1 : 0), 0);
@@ -380,7 +380,7 @@
 
           <div class="cp-controls">
             <button type="button" class="cp-ctrl-btn ${!isPaused ? 'active' : ''}" data-cp-toggle-play="1">
-              ${isPaused ? '▶ 繼續活體微動' : '⏸ 暫停微動'}
+              ${isPaused ? '▶ 繼續微動畫' : '⏸ 暫停微動畫'}
             </button>
             <button type="button" class="cp-ctrl-btn" data-cp-replay="1">↺ 重播動畫</button>
             <button type="button" class="cp-ctrl-btn ${showPins ? 'active' : ''}" data-cp-toggle-pins="1">
@@ -390,7 +390,7 @@
 
           <div class="cp-motion-banner">
             <span class="cp-live-dot"></span>
-            <span><strong>原畫拆層活體微動：</strong>${safeEsc(c.motionDesc)}</span>
+            <span><strong>原畫拆層微動畫：</strong>${safeEsc(c.motionDesc)}</span>
           </div>
 
           <div class="cp-stage-wrap">
@@ -469,7 +469,7 @@
     const strip = document.createElement('section');
     strip.className = 'cp-study-strip noprint';
     strip.innerHTML = `
-      <h3>🎞️ 本課題精選「活體微動」政治漫畫（${matches.length} 幅｜歷史真圖＋原創版畫）</h3>
+      <h3>🎞️ 本課題精選「微動畫」歷史漫畫（${matches.length} 幅｜歷史真圖＋原創版畫）</h3>
       <div class="cp-strip-row">
         ${matches.map(c => `<button type="button" class="cp-strip-btn" data-open-cartoon="${safeEsc(c.id)}">${c.sourceKind === 'original' ? '🖋️' : '📜'} ${safeEsc(c.shortTitle)} →</button>`).join('')}
       </div>
@@ -606,7 +606,7 @@
             id: 'cartoon_' + qObj.id,
             topic: c.studyTopic || 'wars',
             badge: `🎞️ ${c.shortTitle}`,
-            context: `政治漫畫指圖特訓：${c.zhTitle}（${c.pubDate}）`,
+            context: `歷史漫畫指圖特訓：${c.zhTitle}（${c.pubDate}）`,
             stem: qObj.q,
             choices: qObj.opts,
             ans: qObj.ans,

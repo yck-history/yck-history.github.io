@@ -1233,7 +1233,7 @@ function sanitizeAssignmentItems_(rawItems, fallbackMode, fallbackTopic, fallbac
         id: id,
         type: 'cartoon',
         cartoonId: cid,
-        label: label || ('活體政治漫畫 ' + cid)
+        label: label || ('微動畫歷史漫畫 ' + cid)
       });
     } else if (type === 'question') {
       const qid = truncate_(String(it.questionId || '').trim(), 60);
@@ -1682,7 +1682,7 @@ function moduleLabel_(m) {
     trainer: '範文練習室',
     facts: '史實多用途卡',
     timeline: '歷史時序表',
-    cartoons: '政治漫畫動畫室',
+    cartoons: '歷史漫畫動畫室',
     mindmaps: '課題腦圖',
     study: '課題溫習室',
     bank: '歷年題庫',

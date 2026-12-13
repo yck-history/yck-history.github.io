@@ -8,7 +8,7 @@
     evidence: '選材對題判別',
     dbq_trap: 'DBQ 推論陷阱快測',
     sort: '年代先後排序',
-    cartoon: '政治漫畫指圖特訓'
+    cartoon: '歷史漫畫指圖特訓'
   };
 
   const TOPIC_LABELS = {
@@ -176,15 +176,15 @@
       }
     }
 
-    // 5. 政治漫畫動畫室
+    // 5. 歷史漫畫動畫室
     if (window.HLCartoons && typeof window.HLCartoons.getAll === 'function') {
       const cHits = window.HLCartoons.getAll().filter(c =>
         [c.year, c.zhTitle, c.enTitle, c.artist, c.themeTag, c.summary, (c.timelineMatch || []).join(' ')].join(' ').toLowerCase().includes(q)
       ).slice(0, 5);
       if (cHits.length) {
-        html.push(`<div class="hp-sr-group"><h4>🎞️ 政治漫畫動畫室（${cHits.length} 幅相符）</h4>${cHits.map(c =>
+        html.push(`<div class="hp-sr-group"><h4>🎞️ 歷史漫畫動畫室（${cHits.length} 幅相符）</h4>${cHits.map(c =>
           `<button class="hp-sr-item" data-hp-go-cartoon="${safeEsc(c.id)}">
-            <div><b>${safeEsc(c.year)} · ${safeEsc(c.zhTitle)}</b><small>原畫拆層活體微動 ＋ 指圖自動評分特訓</small></div><span>→</span>
+            <div><b>${safeEsc(c.year)} · ${safeEsc(c.zhTitle)}</b><small>原畫拆層微動畫 ＋ 指圖自動評分特訓</small></div><span>→</span>
           </button>`).join('')}</div>`);
       }
     }
@@ -245,7 +245,7 @@
     const ITEM_ICONS = { drill: '⚡', cartoon: '🎞️', study: '📘', mindmap: '🧠', question: '✍️', guide: '🎯', timeline: '📅', url: '🔗' };
     const ITEM_BTN_LABELS = {
       drill: it => it.done ? '再練刷新高分' : '開始特訓 →',
-      cartoon: it => it.done ? '重溫漫畫特訓' : '開啟活體漫畫 →',
+      cartoon: it => it.done ? '重溫漫畫特訓' : '開啟漫畫微動畫 →',
       study: it => it.done ? '重溫筆記' : '前往溫習 →',
       mindmap: it => it.done ? '重看腦圖' : '開啟腦圖 →',
       question: it => it.done ? '檢視題目' : (it.requireSubmit === false ? '檢視範文 →' : '前往作答 →'),
@@ -384,7 +384,7 @@
           <span>→</span>
         </button>
         <button class="hp-core-card" data-nav="cartoons">
-          <div><span class="tag gold">05 · 真圖＋原創版畫</span><h3>🎞️ 政治漫畫動畫室（24 幅活體漫畫）</h3><p>16 幅公有領域真圖＋8 幅常考專題原創復古版畫，涵蓋兩戰、冷戰、歐洲統合及中港日，附 72 題指圖特訓。</p></div>
+          <div><span class="tag gold">05 · 真圖＋原創版畫</span><h3>🎞️ 歷史漫畫動畫室（24 幅微動畫）</h3><p>16 幅公有領域真圖＋8 幅常考專題原創復古版畫，涵蓋兩戰、冷戰、歐洲統合及中港日，附 72 題指圖特訓。</p></div>
           <span>→</span>
         </button>
       </div>
