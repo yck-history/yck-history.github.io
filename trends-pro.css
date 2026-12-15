@@ -858,6 +858,60 @@
   line-height: 1.6;
 }
 
+/* 2027 Mock Exam Bank */
+.tp-mock-srcgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.tp-mock-srcbox {
+  background: #f6f9f7;
+  border: 1px solid #d7e5df;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #1f3947;
+}
+
+.tp-mock-srchead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: #115e51;
+}
+
+.tp-mock-srcbox p {
+  margin: 0;
+}
+
+.tp-mock-guide {
+  margin-top: 8px;
+  border: 1px solid #cce0d8;
+  background: #f2f9f6;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.tp-mock-guide summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  color: #115e51;
+}
+
+.tp-mock-gbody {
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1d3945;
+}
+
 /* Responsive */
 @media (max-width: 1120px) {
   .tp-filter-grid {
@@ -870,7 +924,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .tp-grid-2,
-  .tp-grid-3 {
+  .tp-grid-3,
+  .tp-mock-srcgrid {
     grid-template-columns: 1fr;
   }
 }
@@ -898,6 +953,12 @@
   .tp-qcard-actions,
   .tp-fcard-links {
     display: none !important;
+  }
+  .tp-print-clean .tp-mock-guide {
+    display: none !important;
+  }
+  .tp-mock-card {
+    break-inside: avoid;
   }
   .tp-hero {
     background: #102d3a !important;

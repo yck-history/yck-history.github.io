@@ -21,7 +21,7 @@
   ];
   const P2_QTYPES = [
     '在哪些方面／討論因素', '相對重要性／主因', '評估成效／作用', '在甚麼程度上',
-    '比較異同', '轉變與延續', '多於／而非', '追溯並解釋', '轉捩點'
+    '雙主項／雙重任務', '比較異同', '轉變與延續', '多於／而非', '追溯並解釋', '轉捩點'
   ];
   const SRC_TYPES = ['文字資料', '漫畫', '數據／統計表', '地圖／年表', '海報／宣傳畫／照片'];
 
@@ -75,7 +75,7 @@
 
   // Module state
   const state = {
-    tab: 'overview',   // 'overview' | 'topics' | 'qtypes' | 'forecast' | 'bank'
+    tab: 'overview',   // 'overview' | 'topics' | 'qtypes' | 'forecast' | 'mocks' | 'bank'
     tPaper: '1',       // '1' | '2' | 'both'
     tRange: 'all',     // 'all' | '2018' | '2022'
     tIncludeSec: false,
@@ -86,7 +86,12 @@
     fQtype: 'all',
     fSource: 'all',
     fYear: 'all',
-    fQuery: ''
+    fQuery: '',
+    mPaper: 'all',     // 'all' | '1' | '2'
+    mSlot: 'all',      // 'all' | 'A'..'D' | 'Q1'..'Q7'
+    mType: 'all',      // Paper 2 canonical qtype filter
+    mQuery: '',
+    mPrintWithGuide: false
   };
 
   function safeEsc(s) {
@@ -499,7 +504,7 @@
           <div class="tp-pill-group">
             <span class="tp-pill-label">切換題型分類體系：</span>
             <button type="button" class="tp-pill ${isP1 ? 'active' : ''}" data-tp-qtpaper="1">卷一資料題 10 大題型（${ALL_P1_PARTS.length} 有效分題）</button>
-            <button type="button" class="tp-pill ${!isP1 ? 'active' : ''}" data-tp-qtpaper="2">卷二論述題 9 大題型（105 題）</button>
+            <button type="button" class="tp-pill ${!isP1 ? 'active' : ''}" data-tp-qtpaper="2">卷二論述題 10 大題型（105 題）</button>
           </div>
           <span class="tp-small-muted">分類標準對齊《歷史科答題技巧筆記》· 點擊題型名稱直達對應試題</span>
         </div>
@@ -507,7 +512,7 @@
 
       <section class="tp-card">
         <div class="tp-card-head">
-          <h2>${isP1 ? '卷一資料題 10 大題型' : '卷二論述題 9 大題型'}：全 15 屆 vs 近 5 屆（2022–2026）對比</h2>
+          <h2>${isP1 ? '卷一資料題 10 大題型' : '卷二論述題 10 大題型（含雙主項／雙重任務）'}：全 15 屆 vs 近 5 屆（2022–2026）對比</h2>
           <span class="tp-small-muted">註：單題可兼跨 2 項題型，百分比合計可逾 100%</span>
         </div>
         <div class="tp-bar-list">
@@ -548,10 +553,13 @@
           </ul>
         </div>
         <div class="tp-card">
-          <div class="tp-card-head"><h3>🆕 卷二最新出題結構變化（2024–2026 實證）</h3></div>
+          <div class="tp-card-head">
+            <h3>🆕 卷二最新出題結構變化（2024–2026 實證）</h3>
+            <button type="button" class="tp-link-btn noprint" data-guide="guide-2-710">📘 雙主項答題指引 →</button>
+          </div>
           <ul class="tp-list">
             <li><strong>Q7 連續三年採「(i)/(ii) 二選一」：</strong>2024（東盟／聯合國）、2025（東南亞／西歐外力）、2026（波斯尼亞危機／九一八事變），大大提升跨課題題的結構清晰度。</li>
-            <li><strong>「雙重任務」題幹增多：</strong>如 2024 Q4（分析三項政治轉變＋討論能否建立新秩序）、2025 Q4（分析 1930s 威脅＋討論 1940s 有否解除），考驗審題與篇幅均衡。</li>
+            <li><strong>「雙主項／雙重任務」題幹成常態（2012–2026 共 19 題，近四年年年必考）：</strong>如 2024 Q4（政治轉變＋新秩序）、2025 Q1（自貿＋基建）、2025 Q4（1930s 威脅＋1940s 有否解除）、2026 Q6（環境＋醫療），本站已獨立升格為卷二第 10 大標準題型並設專章指引。</li>
             <li><strong>「轉捩點／分水嶺」於 2026 Q4 重現：</strong>自 2021 Q7 後相隔 5 年重返卷二（1929 年是否歐洲和平與繁榮的分水嶺），2027 須防範「比較異同」及「轉捩點」延續。</li>
           </ul>
         </div>
@@ -591,6 +599,7 @@
   function renderForecastTab() {
     const p1Forecast = [
       {
+        mockSlot: 'A',
         slot: '卷一・甲部題位 A',
         prob: '極高機率 🔥🔥🔥',
         probCls: 'tp-badge-high',
@@ -602,6 +611,7 @@
         angles: ['戰後美軍佔領民主化與 1950–80s 經濟奇蹟（數據表／漫畫）', '1920–30s 政黨政治崩潰與軍部擴張（年表／文字史料）', '戰後日本與亞洲鄰國或美國之關係演變']
       },
       {
+        mockSlot: 'B',
         slot: '卷一・甲部題位 B',
         prob: '高機率 🔥🔥',
         probCls: 'tp-badge-med',
@@ -613,6 +623,7 @@
         angles: ['香港：1967–97 管治轉型、房屋民生與中西文化互動', '中國：1949–76 建國初期／毛時代現代化與外交突破（1971 聯合國／1972 尼克遜訪華）']
       },
       {
+        mockSlot: 'C',
         slot: '卷一・乙部題位 C（必出槽）',
         prob: '鐵律必考 100% 🔥🔥🔥',
         probCls: 'tp-badge-high',
@@ -624,6 +635,7 @@
         angles: ['英法綏靖政策與慕尼黑協定（極常配合政治漫畫）', '德意極權主義擴張與集體安全崩潰（配合 1930s 年表）', '國際聯盟 1920s 成就與 1930s 失敗對比']
       },
       {
+        mockSlot: 'D',
         slot: '卷一・乙部題位 D（輪動槽）',
         prob: '高機率雙焦點 🔥🔥🔥',
         probCls: 'tp-badge-high',
@@ -637,13 +649,13 @@
     ];
 
     const p2Forecast = [
-      { q: 'Q1 香港', studyId: 'hk', filterTopic: '香港', recent: '2024 戰前華人管治 · 2025 1978–97 經濟基建 · 2026 1950–70s 工業發展', hot: '戰後政治行政與代議政制演變（1945–97）／ 戰後社會民生與中西文化共存', tip: '連續 2 年考香港經濟史，2027 極大機會轉回「戰後政治／管治改革（六七暴動前後、麥理浩改革）」或「社會文化」。', tier: 'S' },
-      { q: 'Q2 中國', studyId: 'china', filterTopic: '中國', recent: '2024 1921–49 中共革命 · 2025 1953–78 社會主義經濟 · 2026 1901–19 清末新政', hot: '1978 年後改革開放（經濟現代化成效與挑戰）／ 南京十年（1927–37）現代化評估', tip: '南京十年自 2019 Q2 後已空窗 7 年；1978 年改革開放自 2023（僅考亞洲外交）後亦未在卷二獨立評估經濟現代化。', tier: 'S' },
-      { q: 'Q3 日本與東南亞', studyId: 'japan', filterTopic: '日本', recent: '2024 首30年 vs 尾30年 · 2025 1931–41 軍國主義 · 2026 1945–85 對亞洲關係', hot: '戰後日本經濟奇蹟（內因 vs 美國外力，1945–90s）／ 明治大正現代化 ／ 東南亞獨立與東盟', tip: '戰後經濟奇蹟（1950–80s）自 2020 Q3 後已 6 年未成卷二核心；同時留意東南亞自 2022 Q3 後在 Q3 空窗 4 年（2025 僅見於 Q7）。', tier: 'S' },
-      { q: 'Q4 兩次大戰', studyId: 'wars', filterTopic: '兩次大戰', recent: '2024 二戰政治轉變與新秩序 · 2025 1930s 威脅與 1940s 解決 · 2026 1929 分水嶺', hot: '第一次世界大戰爆發成因（同盟／民族主義／軍備競賽相對重要性）／ 兩次大戰比較與集體安全', tip: '連續 4 屆（2023–2026）卷二 Q4 全聚焦戰間期與二戰，一戰成因獨立大題已空窗超過 10 年，2027 必須重點重溫！', tier: 'S' },
-      { q: 'Q5 冷戰', studyId: 'peace', filterTopic: '戰後衝突與和平', recent: '2024 1962–85 核戰恐懼 · 2025 1979–90 蘇聯角色 · 2026 1950–79 國家利益', hot: '冷戰起源與責任（1945–53：雅爾塔、杜魯門主義、馬歇爾計劃、柏林封鎖）／ 1970s 緩和時期評估', tip: '2024–2026 已輪考中期、後期、中前期，唯有「1945–53 冷戰起源誰負較大責任」與「緩和時期成效」形成最明顯空窗。', tier: 'A' },
-      { q: 'Q6 輪動專題', studyId: 'europe', filterTopic: '歐洲經濟統合', recent: '2024 巴爾幹衝突 · 2025 以阿衝突（聯合國） · 2026 社會文化（聯合國環保醫療）', hot: '⭐ 歐洲經濟統合（獨立題空窗 4 年！） ／ ⭐ 南非種族隔離結束（獨立題空窗 7 年！）', tip: 'Q6 連續三年避開「歐洲經濟統合」與「南非種族隔離」（歐統上次獨立題 2022 Q5；南非上次獨立題 2019 Q6），2027 雙雙高掛紅燈！', tier: 'S' },
-      { q: 'Q7 二選一跨課題', studyId: 'wars', filterTopic: 'all', recent: '2024 東盟/聯合國 · 2025 東南亞/西歐外力 · 2026 波斯尼亞危機/九一八事變', hot: '兩位歷史人物角色比較 ／ 兩項重大條約或改革之比較 ／ 跨區域現代化或國際合作', tip: '近 3 年全採「(i)/(ii) 二選一」架構，2027 料續考跨地區共性命題，適合同時熟讀主題甲及乙的拔尖考生搶分。', tier: 'A' }
+      { mockSlot: 'Q1', q: 'Q1 香港', studyId: 'hk', filterTopic: '香港', recent: '2024 戰前華人管治 · 2025 1978–97 經濟基建 · 2026 1950–70s 工業發展', hot: '戰後政治行政與代議政制演變（1945–97）／ 戰後社會民生與中西文化共存', tip: '連續 2 年考香港經濟史，2027 極大機會轉回「戰後政治／管治改革（六七暴動前後、麥理浩改革）」或「社會文化」。', tier: 'S' },
+      { mockSlot: 'Q2', q: 'Q2 中國', studyId: 'china', filterTopic: '中國', recent: '2024 1921–49 中共革命 · 2025 1953–78 社會主義經濟 · 2026 1901–19 清末新政', hot: '1978 年後改革開放（經濟現代化成效與挑戰）／ 南京十年（1927–37）現代化評估', tip: '南京十年自 2019 Q2 後已空窗 7 年；1978 年改革開放自 2023（僅考亞洲外交）後亦未在卷二獨立評估經濟現代化。', tier: 'S' },
+      { mockSlot: 'Q3', q: 'Q3 日本與東南亞', studyId: 'japan', filterTopic: '日本', recent: '2024 首30年 vs 尾30年 · 2025 1931–41 軍國主義 · 2026 1945–85 對亞洲關係', hot: '戰後日本經濟奇蹟（內因 vs 美國外力，1945–90s）／ 明治大正現代化 ／ 東南亞獨立與東盟', tip: '戰後經濟奇蹟（1950–80s）自 2020 Q3 後已 6 年未成卷二核心；同時留意東南亞自 2022 Q3 後在 Q3 空窗 4 年（2025 僅見於 Q7）。', tier: 'S' },
+      { mockSlot: 'Q4', q: 'Q4 兩次大戰', studyId: 'wars', filterTopic: '兩次大戰', recent: '2024 二戰政治轉變與新秩序 · 2025 1930s 威脅與 1940s 解決 · 2026 1929 分水嶺', hot: '第一次世界大戰爆發成因（同盟／民族主義／軍備競賽相對重要性）／ 兩次大戰比較與集體安全', tip: '連續 4 屆（2023–2026）卷二 Q4 全聚焦戰間期與二戰，一戰成因獨立大題已空窗超過 10 年，2027 必須重點重溫！', tier: 'S' },
+      { mockSlot: 'Q5', q: 'Q5 冷戰', studyId: 'peace', filterTopic: '戰後衝突與和平', recent: '2024 1962–85 核戰恐懼 · 2025 1979–90 蘇聯角色 · 2026 1950–79 國家利益', hot: '冷戰起源與責任（1945–53：雅爾塔、杜魯門主義、馬歇爾計劃、柏林封鎖）／ 1970s 緩和時期評估', tip: '2024–2026 已輪考中期、後期、中前期，唯有「1945–53 冷戰起源誰負較大責任」與「緩和時期成效」形成最明顯空窗。', tier: 'A' },
+      { mockSlot: 'Q6', q: 'Q6 輪動專題', studyId: 'europe', filterTopic: '歐洲經濟統合', recent: '2024 巴爾幹衝突 · 2025 以阿衝突（聯合國） · 2026 社會文化（聯合國環保醫療）', hot: '⭐ 歐洲經濟統合（獨立題空窗 4 年！） ／ ⭐ 南非種族隔離結束（獨立題空窗 7 年！）', tip: 'Q6 連續三年避開「歐洲經濟統合」與「南非種族隔離」（歐統上次獨立題 2022 Q5；南非上次獨立題 2019 Q6），2027 雙雙高掛紅燈！', tier: 'S' },
+      { mockSlot: 'Q7', q: 'Q7 二選一跨課題', studyId: 'wars', filterTopic: 'all', recent: '2024 東盟/聯合國 · 2025 東南亞/西歐外力 · 2026 波斯尼亞危機/九一八事變', hot: '兩位歷史人物角色比較 ／ 兩項重大條約或改革之比較 ／ 跨區域現代化或國際合作', tip: '近 3 年全採「(i)/(ii) 二選一」架構，2027 料續考跨地區共性命題，適合同時熟讀主題甲及乙的拔尖考生搶分。', tier: 'A' }
     ];
 
     return `
@@ -654,7 +666,10 @@
       <section class="tp-card">
         <div class="tp-card-head">
           <h2>🎯 2027 卷一（資料題｜預期維持 4 題全必答・2 小時・60 分）預測矩陣</h2>
-          <span class="tp-badge tp-badge-info">15/15 年鐵律：甲部 2 題 ＋ 乙部 2 題</span>
+          <div class="tp-pill-group">
+            <span class="tp-badge tp-badge-info">15/15 年鐵律：甲部 2 題 ＋ 乙部 2 題</span>
+            <button type="button" class="tp-btn-sm primary noprint" data-tp-open-mock-paper="1" data-tp-open-mock-slot="all">📝 瀏覽全部 16 道卷一模擬題 →</button>
+          </div>
         </div>
         <div class="tp-grid-2">
           ${p1Forecast.map(c => `
@@ -672,9 +687,10 @@
                 </ul>
               </div>
               <div class="tp-fcard-links noprint">
-                <button type="button" class="tp-link-btn" data-tp-go-study="${c.studyId}">📘 溫習課題筆記 →</button>
-                <button type="button" class="tp-link-btn" data-tp-jump-topic="${safeEsc(c.filterTopic)}" data-tp-jump-paper="1">📚 睇歷屆卷一題 →</button>
-                ${c.hasCartoon ? '<button type="button" class="tp-link-btn" data-nav="cartoons">🎞️ 漫畫微動畫特訓 →</button>' : ''}
+                <button type="button" class="tp-open-essay-btn" data-tp-open-mock-paper="1" data-tp-open-mock-slot="${c.mockSlot}">📝 操練本題位 4 道模擬題 →</button>
+                <button type="button" class="tp-link-btn" data-tp-go-study="${c.studyId}">📘 溫習課題筆記</button>
+                <button type="button" class="tp-link-btn" data-tp-jump-topic="${safeEsc(c.filterTopic)}" data-tp-jump-paper="1">📚 歷屆卷一題</button>
+                ${c.hasCartoon ? '<button type="button" class="tp-link-btn" data-nav="cartoons">🎞️ 漫畫微動畫</button>' : ''}
               </div>
             </article>
           `).join('')}
@@ -684,7 +700,10 @@
       <section class="tp-card">
         <div class="tp-card-head">
           <h2>✍️ 2027 卷二（論述題｜7 選 2・1.5 小時・每題 25 分）七題位逐題推算</h2>
-          <span class="tp-small-muted">高頻核心題型：相對重要性 / 在甚麼程度上 / 評估成效 / 在哪些方面</span>
+          <div class="tp-pill-group">
+            <span class="tp-small-muted">高頻核心：相對重要性 / 雙主項 / 評估成效</span>
+            <button type="button" class="tp-btn-sm primary noprint" data-tp-open-mock-paper="2" data-tp-open-mock-slot="all">📝 瀏覽全部 28 道卷二模擬題 →</button>
+          </div>
         </div>
         <div class="tp-grid-2">
           ${p2Forecast.map(c => `
@@ -697,8 +716,9 @@
               <div class="tp-fcard-hot">📌 2027 焦點：${safeEsc(c.hot)}</div>
               <p class="tp-fcard-body">${safeEsc(c.tip)}</p>
               <div class="tp-fcard-links noprint">
-                <button type="button" class="tp-link-btn" data-tp-go-study="${c.studyId}">📘 溫習課題筆記 →</button>
-                <button type="button" class="tp-link-btn" data-tp-jump-topic="${safeEsc(c.filterTopic)}" data-tp-jump-paper="2">📚 睇歷屆卷二題 →</button>
+                <button type="button" class="tp-open-essay-btn" data-tp-open-mock-paper="2" data-tp-open-mock-slot="${c.mockSlot}">📝 操練本題位 4 道模擬題 →</button>
+                <button type="button" class="tp-link-btn" data-tp-go-study="${c.studyId}">📘 溫習課題筆記</button>
+                <button type="button" class="tp-link-btn" data-tp-jump-topic="${safeEsc(c.filterTopic)}" data-tp-jump-paper="2">📚 歷屆卷二題</button>
               </div>
             </article>
           `).join('')}
@@ -926,15 +946,193 @@
   }
 
   // =========================================================================
+  // TAB 6: 2027 EMPIRICAL MOCK EXAM BANK (16 P1 + 28 P2 = 44 QUESTIONS)
+  // =========================================================================
+  function getFilteredMocks() {
+    const data = window.HL_MOCKS_2027 || { p1Mocks: [], p2Mocks: [] };
+    const kw = state.mQuery.trim().toLowerCase();
+    const out = [];
+
+    if (state.mPaper === 'all' || state.mPaper === '1') {
+      for (const m of (data.p1Mocks || [])) {
+        if (state.mSlot !== 'all' && m.slot !== state.mSlot) continue;
+        if (state.mType !== 'all') continue;
+        if (kw) {
+          const blob = `${m.id} ${m.slotName} ${m.theme} ${m.topic} ${m.period} ${m.sources.map(s => s.label + ' ' + s.type + ' ' + s.desc).join(' ')} ${m.parts.map(p => p.q + ' ' + p.types.join(' ')).join(' ')}`.toLowerCase();
+          if (!blob.includes(kw)) continue;
+        }
+        out.push({ kind: 1, item: m });
+      }
+    }
+
+    if (state.mPaper === 'all' || state.mPaper === '2') {
+      for (const m of (data.p2Mocks || [])) {
+        if (state.mSlot !== 'all' && m.slot !== state.mSlot) continue;
+        if (state.mType !== 'all' && m.primary !== state.mType && !(m.secondary || []).includes(state.mType)) continue;
+        if (kw) {
+          const blob = `${m.id} ${m.slot} ${m.topic} ${m.period} ${m.primary} ${(m.secondary || []).join(' ')} ${m.prompt} ${m.rationale}`.toLowerCase();
+          if (!blob.includes(kw)) continue;
+        }
+        out.push({ kind: 2, item: m });
+      }
+    }
+    return out;
+  }
+
+  function renderMockCardHtml(entry) {
+    const m = entry.item;
+    const openAttr = state.mPrintWithGuide ? ' open' : '';
+    if (entry.kind === 1) {
+      return `
+        <article class="tp-qcard tp-mock-card">
+          <div class="tp-qcard-top">
+            <div class="tp-tag-row">
+              <span class="tp-badge tp-badge-info sq mono">${safeEsc(m.id)}</span>
+              <span class="tp-badge tp-badge-med sq">${safeEsc(m.slotName)}</span>
+              <span class="tp-badge tp-badge-ok sq">${safeEsc(m.topic)}</span>
+              <span class="tp-badge tp-badge-soft sq">${safeEsc(m.period)}</span>
+              <span class="tp-badge tp-badge-soft sq mono">滿分 ${m.marks} 分</span>
+            </div>
+          </div>
+          <div class="tp-qcard-theme">${safeEsc(m.theme)}</div>
+          <div class="tp-mock-srcgrid">
+            ${m.sources.map(s => `
+              <div class="tp-mock-srcbox">
+                <div class="tp-mock-srchead">
+                  <strong>${safeEsc(s.label)}</strong>
+                  <span class="tp-badge tp-badge-med sq">${safeEsc(s.type)}</span>
+                </div>
+                <p>${safeEsc(s.desc)}</p>
+              </div>
+            `).join('')}
+          </div>
+          <div class="tp-parts">
+            ${m.parts.map(pt => `
+              <div class="tp-part-row">
+                <div class="tp-part-text">
+                  <strong class="tp-mono">(${safeEsc(pt.p)})</strong>
+                  <span>${safeEsc(pt.q)}</span>
+                  <span class="tp-mono tp-small-muted"> [${pt.m}分]</span>
+                </div>
+                <div class="tp-tag-row">
+                  ${pt.ok ? '<span class="tp-badge tp-badge-high sq">個人所知</span>' : ''}
+                  ${(pt.types || []).map(t => `<span class="tp-badge tp-badge-soft sq">${safeEsc(t)}</span>`).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <details class="tp-mock-guide"${openAttr}>
+            <summary>展開：2027 擬題依據與評卷指引（預設隱藏，供練習後核對）</summary>
+            <div class="tp-mock-gbody">${m.guide}</div>
+          </details>
+        </article>`;
+    }
+
+    const isDual = m.primary === '雙主項／雙重任務';
+    return `
+      <article class="tp-qcard tp-mock-card">
+        <div class="tp-qcard-top">
+          <div class="tp-tag-row">
+            <span class="tp-badge tp-badge-med sq mono">${safeEsc(m.id)}</span>
+            <span class="tp-badge tp-badge-ok sq">${safeEsc(m.slot)} · ${safeEsc(m.topic)}</span>
+            <span class="tp-badge tp-badge-soft sq">${safeEsc(m.period)}</span>
+            <span class="tp-badge tp-badge-soft sq mono">25 分</span>
+          </div>
+          <div class="tp-tag-row">
+            <span class="tp-badge ${isDual ? 'tp-badge-high' : 'tp-badge-info'} sq">主框架：${safeEsc(m.primary)}</span>
+            ${(m.secondary || []).map(s => `<span class="tp-badge tp-badge-soft sq">副：${safeEsc(s)}</span>`).join('')}
+          </div>
+        </div>
+        <p class="tp-qcard-prompt" style="white-space:pre-line">${safeEsc(m.prompt)}</p>
+        <div class="tp-small-muted"><strong>2027 命題依據：</strong>${safeEsc(m.rationale)}</div>
+        <details class="tp-mock-guide"${openAttr}>
+          <summary>展開：審題架構與高分論證藍圖（預設隱藏，供練習後核對）</summary>
+          <div class="tp-mock-gbody">${safeEsc(m.blueprint)}</div>
+        </details>
+        ${isDual ? `<div class="tp-qcard-actions noprint"><button type="button" class="tp-link-btn" data-guide="guide-2-710">📘 查閱「雙主項／雙重任務」答題技巧專章 →</button></div>` : ''}
+      </article>`;
+  }
+
+  function renderMocksTab() {
+    const data = window.HL_MOCKS_2027 || { p1Slots: [], p1Mocks: [], p2Slots: [], p2Mocks: [] };
+    const p1Count = (data.p1Mocks || []).length;
+    const p2Count = (data.p2Mocks || []).length;
+    const totalMocks = p1Count + p2Count;
+    const hits = getFilteredMocks();
+
+    const p1SlotBtns = (data.p1Slots || []).filter(s => s.id !== 'all');
+    const p2SlotBtns = (data.p2Slots || []).filter(s => s.id !== 'all');
+    const slotBtns = state.mPaper === '1'
+      ? p1SlotBtns
+      : state.mPaper === '2'
+        ? p2SlotBtns
+        : [...p1SlotBtns, ...p2SlotBtns];
+
+    const p2TypePills = ['all', '雙主項／雙重任務', '相對重要性／主因', '評估成效／作用', '轉捩點', '比較異同', '追溯並解釋', '多於／而非', '轉變與延續', '在甚麼程度上'];
+
+    return `
+      <div class="tp-alert-warn noprint">
+        <strong>📝 2027 仿真模擬試題庫使用提示（共 ${totalMocks} 題）：</strong>嚴格依據 2027 趨勢推算為全部 11 個題位各擬定 <strong>4 道仿真題</strong>（卷一 4 題位 × 4 ＝ ${p1Count} 大題；卷二 7 題位 × 4 ＝ ${p2Count} 題，含 <strong>8 道全新「雙主項／雙重任務」模擬題</strong>）。評卷與審題指引預設收摺，方便學生先自測、老師可一鍵切換列印「純試題學生卷」或「教師評卷版」。
+      </div>
+
+      <section class="tp-card noprint">
+        <div class="tp-controls-row" style="margin-bottom:10px">
+          <div class="tp-pill-group">
+            <span class="tp-pill-label">卷別篩選：</span>
+            <button type="button" class="tp-pill ${state.mPaper === 'all' ? 'active' : ''}" data-tp-mpaper="all">全部題位（${totalMocks} 題）</button>
+            <button type="button" class="tp-pill ${state.mPaper === '1' ? 'active' : ''}" data-tp-mpaper="1">卷一資料題（${p1Count} 大題 · 15 分）</button>
+            <button type="button" class="tp-pill ${state.mPaper === '2' ? 'active' : ''}" data-tp-mpaper="2">卷二論述題（${p2Count} 題 · 25 分）</button>
+          </div>
+          <div class="tp-pill-group">
+            <button type="button" class="tp-link-btn" data-guide="guide-2-710">📘 雙主項答題指引</button>
+            <button type="button" class="tp-btn-sm" data-tp-mprint="student">🖨️ 列印純試題卷（學生版）</button>
+            <button type="button" class="tp-btn-sm primary" data-tp-mprint="teacher">🖨️ 列印連評卷指引（教師版）</button>
+          </div>
+        </div>
+
+        <div class="tp-pill-group" style="margin-bottom:10px">
+          <span class="tp-pill-label">按 2027 題位：</span>
+          <button type="button" class="tp-pill ${state.mSlot === 'all' ? 'active' : ''}" data-tp-mslot="all">全部題位</button>
+          ${slotBtns.map(s => `<button type="button" class="tp-pill ${state.mSlot === s.id ? 'active' : ''}" data-tp-mslot="${safeEsc(s.id)}">${safeEsc(s.label)}</button>`).join('')}
+        </div>
+
+        ${state.mPaper !== '1' ? `
+          <div class="tp-pill-group" style="margin-bottom:10px">
+            <span class="tp-pill-label">卷二標準題型：</span>
+            ${p2TypePills.map(t => `
+              <button type="button" class="tp-pill ${state.mType === t ? 'active' : ''}" data-tp-mtype="${safeEsc(t)}">${t === 'all' ? '全部題型' : t === '雙主項／雙重任務' ? '⭐ 雙主項／雙重任務（8）' : safeEsc(t)}</button>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <div class="tp-filter-bar" style="padding-top:10px;border-top:1px dashed #d8e4df">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1;min-width:220px">
+            <input id="tpMockQuery" type="search" value="${safeEsc(state.mQuery)}" placeholder="搜尋模擬題關鍵字（如：漫畫、麥理浩、歐盟、南非、雙主項…）" style="flex:1;min-width:200px;padding:7px 11px;border:1px solid #c9d7d2;border-radius:9px;font-size:13px">
+            <span style="font-size:13px;font-weight:700">符合條件：<span id="tpMockCount" class="tp-mono" style="color:#167466">${hits.length}</span> / ${totalMocks} 題</span>
+          </div>
+          <button type="button" class="tp-btn-sm" data-tp-mreset="1">重設篩選</button>
+        </div>
+      </section>
+
+      <section class="tp-qlist ${state.mPrintWithGuide ? 'tp-print-guides' : 'tp-print-clean'}" id="tpMockResults">
+        ${hits.length ? hits.map(renderMockCardHtml).join('') : '<div class="empty">目前篩選條件下沒有符合的 2027 模擬題，請重設條件。</div>'}
+      </section>
+    `;
+  }
+
+  // =========================================================================
   // MASTER PAGE TEMPLATE
   // =========================================================================
   function renderTrendsPage() {
     const totalCount = ALL_P1.length + ALL_P2.length;
+    const mockData = window.HL_MOCKS_2027 || { p1Mocks: [], p2Mocks: [] };
+    const totalMocks = (mockData.p1Mocks || []).length + (mockData.p2Mocks || []).length;
     let bodyHtml = '';
     if (state.tab === 'overview') bodyHtml = renderOverview();
     else if (state.tab === 'topics') bodyHtml = renderTopicsTab();
     else if (state.tab === 'qtypes') bodyHtml = renderQtypesTab();
     else if (state.tab === 'forecast') bodyHtml = renderForecastTab();
+    else if (state.tab === 'mocks') bodyHtml = renderMocksTab();
     else bodyHtml = renderBankTab();
 
     return `
@@ -944,15 +1142,17 @@
             <div>
               <div class="tp-hero-badges">
                 <span class="tp-hbadge gold">已逐頁核對 2012–2026 官方原卷</span>
-                <span class="tp-hbadge">15 屆卷一＋卷二全量數據</span>
+                <span class="tp-hbadge">卷一 10 類 ＋ 卷二 10 類（含雙主項）</span>
+                <span class="tp-hbadge">內附 2027 模擬題庫 ${totalMocks} 題</span>
               </div>
               <h1>HKDSE 歷史科歷屆命題趨勢與 2027 推算</h1>
-              <p>嚴格依據 2012–2026 全部 15 屆官方試卷、《歷史科答題技巧筆記》及《課程及評估指引》分類整理，支援課題熱力表、22 項細分專題空窗雷達、題型／史料交叉檢索與 2027 級備考推算，並直連本站考場精簡版範文。</p>
+              <p>嚴格依據 2012–2026 全部 15 屆官方試卷、《歷史科答題技巧筆記》及《課程及評估指引》分類整理，支援課題熱力表、22 項細分專題空窗雷達、題型／史料交叉檢索、2027 級備考推算與 44 道仿真模擬題庫。</p>
             </div>
             <div class="tp-hero-stats">
               <div class="tp-hstat"><b>${YEARS_DATA.length} 屆</b><small>2012–2026</small></div>
               <div class="tp-hstat"><b>${ALL_P1.length}</b><small>卷一大題</small></div>
               <div class="tp-hstat"><b>${ALL_P2.length}</b><small>卷二論述</small></div>
+              <div class="tp-hstat"><b>${totalMocks}</b><small>2027模擬題</small></div>
             </div>
           </div>
           <nav class="tp-tabs noprint" role="tablist" aria-label="趨勢分析分頁">
@@ -960,6 +1160,7 @@
             <button type="button" class="tp-tab-btn ${state.tab === 'topics' ? 'active' : ''}" data-tp-tab="topics">🔥 歷年課題趨勢表</button>
             <button type="button" class="tp-tab-btn ${state.tab === 'qtypes' ? 'active' : ''}" data-tp-tab="qtypes">🧩 題型與史料分析</button>
             <button type="button" class="tp-tab-btn ${state.tab === 'forecast' ? 'active' : ''}" data-tp-tab="forecast">🎯 2027 趨勢推算</button>
+            <button type="button" class="tp-tab-btn ${state.tab === 'mocks' ? 'active' : ''}" data-tp-tab="mocks">📝 2027 模擬題庫 (${totalMocks})</button>
             <button type="button" class="tp-tab-btn ${state.tab === 'bank' ? 'active' : ''}" data-tp-tab="bank">📚 官方原卷總庫 (${totalCount})</button>
           </nav>
         </header>
@@ -967,7 +1168,7 @@
         ${bodyHtml}
 
         <div class="tp-footnote">
-          資料口徑：15 屆（2012–2026）共 60 道卷一資料題（181 道有效分題，註明 2020 卷一 Q2(c) 獲考評局取消不計）及 105 道卷二論述題；參考 2023 考評局考生表現報告、《歷史科答題技巧筆記》及《課程及評估指引》。
+          資料口徑：15 屆（2012–2026）共 60 道卷一資料題（181 道有效分題，註明 2020 卷一 Q2(c) 獲考評局取消不計）及 105 道卷二論述題（含 19 道「雙主項／雙重任務」題）；另附 2027 仿真模擬題 44 題供教學與溫習操練。
         </div>
       </div>
     `;
@@ -998,6 +1199,56 @@
     if (d.tpTab) {
       state.tab = d.tpTab;
       if (typeof render === 'function') render();
+      return;
+    }
+    if (d.tpOpenMockPaper || d.tpOpenMockSlot) {
+      state.tab = 'mocks';
+      state.mPaper = d.tpOpenMockPaper || 'all';
+      state.mSlot = d.tpOpenMockSlot || 'all';
+      state.mType = 'all';
+      state.mQuery = '';
+      if (typeof render === 'function') render();
+      if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (d.tpMpaper) {
+      state.mPaper = d.tpMpaper;
+      state.mSlot = 'all';
+      if (state.mPaper === '1') state.mType = 'all';
+      if (typeof render === 'function') render();
+      return;
+    }
+    if (d.tpMslot) {
+      state.mSlot = d.tpMslot;
+      if (['A', 'B', 'C', 'D'].includes(state.mSlot)) {
+        state.mPaper = '1';
+        state.mType = 'all';
+      } else if (/^Q[1-7]$/.test(state.mSlot)) {
+        state.mPaper = '2';
+      }
+      if (typeof render === 'function') render();
+      return;
+    }
+    if (d.tpMtype) {
+      state.mType = d.tpMtype;
+      if (state.mType !== 'all') state.mPaper = '2';
+      if (typeof render === 'function') render();
+      return;
+    }
+    if (d.tpMreset) {
+      state.mPaper = 'all';
+      state.mSlot = 'all';
+      state.mType = 'all';
+      state.mQuery = '';
+      if (typeof render === 'function') render();
+      return;
+    }
+    if (d.tpMprint) {
+      state.mPrintWithGuide = d.tpMprint === 'teacher';
+      if (typeof render === 'function') render();
+      setTimeout(() => {
+        if (typeof window.print === 'function') window.print();
+      }, 80);
       return;
     }
     if (d.tpPaper) {
@@ -1103,17 +1354,32 @@
 
   document.addEventListener('input', e => {
     const t = e.target;
-    if (!t || t.id !== 'tpInpQuery') return;
-    state.fQuery = t.value;
-    const box = document.getElementById('tpBankResults');
-    const hits = getFilteredBank();
-    if (box) {
-      box.innerHTML = hits.length
-        ? hits.map(renderQuestionCard).join('')
-        : '<div class="empty">沒有符合篩選條件的試題，請放寬課題、題型或關鍵字。</div>';
+    if (!t) return;
+    if (t.id === 'tpInpQuery') {
+      state.fQuery = t.value;
+      const box = document.getElementById('tpBankResults');
+      const hits = getFilteredBank();
+      if (box) {
+        box.innerHTML = hits.length
+          ? hits.map(renderQuestionCard).join('')
+          : '<div class="empty">沒有符合篩選條件的試題，請放寬課題、題型或關鍵字。</div>';
+      }
+      const cnt = document.getElementById('tpBankCount');
+      if (cnt) cnt.textContent = String(hits.length);
+      return;
     }
-    const cnt = document.getElementById('tpBankCount');
-    if (cnt) cnt.textContent = String(hits.length);
+    if (t.id === 'tpMockQuery') {
+      state.mQuery = t.value;
+      const box = document.getElementById('tpMockResults');
+      const hits = getFilteredMocks();
+      if (box) {
+        box.innerHTML = hits.length
+          ? hits.map(renderMockCardHtml).join('')
+          : '<div class="empty">目前篩選條件下沒有符合的 2027 模擬題，請重設條件。</div>';
+      }
+      const cnt = document.getElementById('tpMockCount');
+      if (cnt) cnt.textContent = String(hits.length);
+    }
   });
 
   // Public API for cross-module navigation (Dashboard, Ctrl+K Search, etc.)
@@ -1129,6 +1395,13 @@
     },
     openForecast: function () {
       this.open('forecast');
+    },
+    openMocks: function (paper, slot) {
+      state.mPaper = paper || 'all';
+      state.mSlot = slot || 'all';
+      state.mType = 'all';
+      state.mQuery = '';
+      this.open('mocks');
     },
     openTopic: function (topicId, paper) {
       state.tab = 'bank';
