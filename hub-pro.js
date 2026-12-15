@@ -111,7 +111,7 @@
       box.innerHTML = `<div class="small muted" style="padding:12px 4px">
         <p style="margin-top:0">輸入任何關鍵字，即時同步檢索全站四大核心資料庫：</p>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
-          ${['改革開放', '彭定康', '慕尼黑', '古巴導彈', '馬城條約', '曼德拉', '廉政公署', '九一八'].map(w =>
+          ${['2027 趨勢', '改革開放', '彭定康', '慕尼黑', '古巴導彈', '馬城條約', '曼德拉', '廉政公署', '九一八'].map(w =>
             `<button type="button" class="dp-chip" data-hp-quickq="${w}">${w}</button>`
           ).join('')}
         </div>
@@ -120,6 +120,21 @@
     }
 
     const html = [];
+
+    // 0. 命題趨勢與 2027 推算快捷入口
+    if (/趨勢|2027|預測|推算|空窗|題型|考制|史料|輪動|熱門/.test(q)) {
+      html.push(`<div class="hp-sr-group"><h4>📊 15 屆命題趨勢與 2027 推算（2012–2026 官方原卷核實）</h4>
+        <button class="hp-sr-item" data-hp-go-trends="forecast">
+          <div><b>🎯 2027 HKDSE 歷史科趨勢推算與 S/A/B 備考清單</b><small>卷一 4 題位 ＋ 卷二 7 題位空窗訊號分析</small></div><span>→</span>
+        </button>
+        <button class="hp-sr-item" data-hp-go-trends="topics">
+          <div><b>🔥 15 屆歷年課題熱力表 ＋ 22 項細分專題空窗雷達</b><small>點擊任何格子直達官方原卷與考場精簡版範文</small></div><span>→</span>
+        </button>
+        <button class="hp-sr-item" data-hp-go-trends="qtypes">
+          <div><b>🧩 題型與史料類型趨勢（全 15 屆 vs 近 5 屆）</b><small>卷一 10 大題型、卷二 9 大題型、年表地圖暴升至 50%</small></div><span>→</span>
+        </button>
+      </div>`);
+    }
 
     // 1. 課題筆記
     if (typeof D !== 'undefined' && D && Array.isArray(D.studyTopics)) {
@@ -387,6 +402,10 @@
           <div><span class="tag gold">05 · 真圖＋原創版畫</span><h3>🎞️ 歷史漫畫動畫室（24 幅微動畫）</h3><p>16 幅公有領域真圖＋8 幅常考專題原創復古版畫，涵蓋兩戰、冷戰、歐洲統合及中港日，附 72 題指圖特訓。</p></div>
           <span>→</span>
         </button>
+        <button class="hp-core-card" data-nav="trends">
+          <div><span class="tag gold">06 · 15 屆官方原卷核實</span><h3>📊 命題趨勢與 2027 推算</h3><p>2012–2026 共 165 道原卷分類、22 項細分專題空窗雷達、題型／史料演變與 2027 備考清單。</p></div>
+          <span>→</span>
+        </button>
       </div>
     `;
   }
@@ -416,6 +435,15 @@
     if (d.hpQuickq) {
       const inp = document.getElementById('hpGlobalSearchInput');
       if (inp) { inp.value = d.hpQuickq; renderGlobalSearchResults(d.hpQuickq); inp.focus(); }
+      return;
+    }
+    if (d.hpGoTrends) {
+      closeGlobalSearch();
+      if (window.HLTrends && typeof window.HLTrends.open === 'function') {
+        window.HLTrends.open(d.hpGoTrends);
+      } else if (typeof go === 'function') {
+        go('trends');
+      }
       return;
     }
     if (d.hpGoStudy) {

@@ -15,7 +15,7 @@
     study: '課題溫習室',
     bank: '歷年題庫',
     detail: '歷年試題研習',
-    trends: '命題趨勢',
+    trends: '命題趨勢與2027',
     dbq: '資料回應題教學',
     essay: '論述題教學',
     skills: '答題技巧指南',

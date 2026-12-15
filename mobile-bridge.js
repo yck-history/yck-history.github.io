@@ -73,7 +73,7 @@
         <button type="button" data-mgo="bank"><span class="mobile-sheet-badge">題</span>歷年題庫</button>
         <button type="button" data-mgo="skills"><span class="mobile-sheet-badge">技</span>答題技巧指南</button>
         <button type="button" data-mgo="records"><span class="mobile-sheet-badge">錄</span>我的作答紀錄</button>
-        <button type="button" data-mgo="trends"><span class="mobile-sheet-badge">趨</span>命題趨勢</button>
+        <button type="button" data-mgo="trends"><span class="mobile-sheet-badge">勢</span>命題趨勢與2027</button>
       </div>
       <div class="mobile-sheet-actions" id="mobileSheetActions"></div>
     </section>
