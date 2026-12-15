@@ -718,13 +718,18 @@
 
   function renderQuestionSubpanel() {
     const allQ = (typeof R !== 'undefined' && Array.isArray(R)) ? R : [];
-    const topicOpts = Array.from(new Set(allQ.flatMap(r => r.topics || []))).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-    const typeOpts = Array.from(new Set(allQ.flatMap(r => r.types || []))).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    const bf = window.HLBankFrameworks;
+    const topicOpts = bf && Array.isArray(bf.CANONICAL_TOPICS)
+      ? bf.CANONICAL_TOPICS.map(t => t.id)
+      : Array.from(new Set(allQ.flatMap(r => r.topics || []))).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    const typeOpts = bf
+      ? (asgQFilter.paper === '1' ? bf.P1_TYPES : asgQFilter.paper === '2' ? bf.P2_TYPES : [...new Set([...bf.P1_TYPES, ...bf.P2_TYPES])])
+      : Array.from(new Set(allQ.flatMap(r => r.types || []))).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
     const yearOpts = Array.from(new Set(allQ.map(r => r.year).filter(Boolean))).sort((a, b) => b - a);
     const hits = getFilteredPastPapers();
     return `
       <div class="tl-filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))">
-        <label>課題
+        <label>課題（7 大單元）
           <select id="asgQTopic">
             <option value="">全部課題</option>
             ${topicOpts.map(t => `<option value="${safeEsc(t)}" ${asgQFilter.topic === t ? 'selected' : ''}>${safeEsc(t)}</option>`).join('')}
@@ -743,7 +748,7 @@
             ${yearOpts.map(y => `<option value="${y}" ${String(asgQFilter.year) === String(y) ? 'selected' : ''}>${y} 年</option>`).join('')}
           </select>
         </label>
-        <label>題型
+        <label>標準題型
           <select id="asgQType">
             <option value="">全部題型</option>
             ${typeOpts.map(t => `<option value="${safeEsc(t)}" ${asgQFilter.type === t ? 'selected' : ''}>${safeEsc(t)}</option>`).join('')}
@@ -1341,6 +1346,20 @@
       refreshAsgQuestionSelect();
     } else if (t.id === 'asgQPaper') {
       asgQFilter.paper = t.value;
+      const bf = window.HLBankFrameworks;
+      const typeSel = document.getElementById('asgQType');
+      if (bf && typeSel) {
+        const typeOpts = asgQFilter.paper === '1'
+          ? bf.P1_TYPES
+          : asgQFilter.paper === '2'
+            ? bf.P2_TYPES
+            : [...new Set([...bf.P1_TYPES, ...bf.P2_TYPES])];
+        if (asgQFilter.type && !typeOpts.includes(asgQFilter.type)) {
+          asgQFilter.type = '';
+        }
+        typeSel.innerHTML = '<option value="">全部題型</option>' +
+          typeOpts.map(tp => `<option value="${safeEsc(tp)}" ${asgQFilter.type === tp ? 'selected' : ''}>${safeEsc(tp)}</option>`).join('');
+      }
       refreshAsgQuestionSelect();
     } else if (t.id === 'asgQYear') {
       asgQFilter.year = t.value;
