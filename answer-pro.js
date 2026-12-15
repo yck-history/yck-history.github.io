@@ -5,6 +5,7 @@
   let apMode = 'exam'; // 'exam' (預設考場精簡版) | 'full' (詳盡參考版)
   let apOptIdx = 0;
   let apExamColour = false;
+  let apP1Split = true;
   let lastSelectedId = '';
 
   function safeEsc(s) {
@@ -40,6 +41,12 @@
     return `${low}–${high} 分鐘`;
   }
 
+  function stepBadgeClass(lbl) {
+    if (/駁論|反方|局限|延續|另一面|驗證元素 B/.test(lbl || '')) return 'warn';
+    if (/結論|小結|個人所知/.test(lbl || '')) return 'ok';
+    return '';
+  }
+
   // 1) Fix splitParts globally so marking-scheme tips (立場一/二) never leak into Model Answer tab
   if (typeof splitParts === 'function') {
     const strongHeaderRe = /^(?:\d[.、]\s*)?(?:【)?(?:Level\s*5|5\s*範文|星級範文|[AＡ]\s*級|教學示範|範文示範|示範答案|滿分|完整.*範文)/i;
@@ -70,6 +77,7 @@
     const activeChars = apMode === 'exam' ? examChars : fullChars;
     const estMins = estimateHandwriteMins(activeChars, r.paper);
     const withinLimit = activeChars <= tgt.max + 40;
+    const pq = r.primaryType || (r.types && r.types[0]) || '';
 
     return `<div class="ap-header-bar noprint">
       <div class="ap-mode-switch" role="group" aria-label="範文版本切換">
@@ -77,6 +85,7 @@
         <button class="ap-mode-btn ${apMode === 'full' ? 'active' : ''}" data-ap-mode="full">詳盡參考版（${fullChars} 字）</button>
       </div>
       <div class="ap-meter-pills">
+        ${pq ? `<span class="ap-pill ok">套用框架：${safeEsc(pq)}</span>` : ''}
         <span class="ap-pill">本篇字數：${activeChars} 字</span>
         <span class="ap-pill">估計手寫：約 ${estMins}</span>
         ${apMode === 'exam'
@@ -100,8 +109,10 @@
     const cur = em.options[apOptIdx];
     const paras = cur.paragraphs || [];
     const skel = cur.skeleton || [];
+    const stepLabels = cur.stepLabels || [];
     const chars = cjkCount(paras.join(''));
     const tgt = getExamTarget(r);
+    const isSingleP1 = r.paper === 1 && paras.length === 1 && window.HLBankFrameworks && typeof window.HLBankFrameworks.splitP1FourSteps === 'function';
 
     const optTabs = em.options.length > 1
       ? `<div class="ap-opt-tabs noprint" role="tablist" aria-label="選答題目選項">
@@ -112,7 +123,7 @@
     const skelHtml = skel.length
       ? `<section class="ap-skeleton">
           <div class="ap-skeleton-head">
-            <h4>30 秒高分骨架（答題藍圖）</h4>
+            <h4>30 秒高分骨架（與「拆題與評卷」標準框架對應）</h4>
             <span class="small muted">${safeEsc(tgt.label)}</span>
           </div>
           <ul>${skel.map(s => `<li>${safeEsc(s)}</li>`).join('')}</ul>
@@ -121,6 +132,24 @@
 
     const renderBodyPara = (p, idx) => {
       const len = cjkCount(p);
+      const stepLbl = stepLabels[idx] || '';
+      const stepBadge = stepLbl
+        ? `<span class="ap-step-pill ${stepBadgeClass(stepLbl)}">${safeEsc(stepLbl)}</span>`
+        : '';
+
+      if (isSingleP1 && apP1Split && !apExamColour) {
+        const steps = window.HLBankFrameworks.splitP1FourSteps(p);
+        return `<div class="ap-para-block">
+          <div class="ap-para-meta">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><span>第 ${idx + 1} 段</span>${stepBadge}</div>
+            <span>${len} 字</span>
+          </div>
+          <div class="ap-p1-steps">
+            ${steps.map(st => `<div class="ap-p1-step-box"><span class="ap-step-pill ${st.cls}">${safeEsc(st.tag)}</span><p>${safeEsc(st.text)}</p></div>`).join('')}
+          </div>
+        </div>`;
+      }
+
       let html = safeEsc(p);
       if (apExamColour) {
         if (r.paper === 2 && typeof colourText === 'function') {
@@ -130,7 +159,10 @@
         }
       }
       return `<div class="ap-para-block">
-        <div class="ap-para-meta"><span>第 ${idx + 1} 段</span><span>${len} 字</span></div>
+        <div class="ap-para-meta">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><span>第 ${idx + 1} 段</span>${stepBadge}</div>
+          <span>${len} 字</span>
+        </div>
         <p class="ap-para-text">${html}</p>
       </div>`;
     };
@@ -140,6 +172,7 @@
         <div class="ap-sheet-top">
           <h4>${r.paper === 2 ? '公開試考場精簡版範文' : '公開試考場精簡版示範'}${em.options.length > 1 && cur.label ? ` · ${safeEsc(cur.label)}` : ''}</h4>
           <div class="ap-sheet-tools noprint">
+            ${isSingleP1 ? `<button data-ap-p1split="1" aria-pressed="${apP1Split}">${apP1Split ? '切回連貫考場段落' : '四步拆解檢視'}</button>` : ''}
             <button data-ap-colour="1" aria-pressed="${apExamColour}">${apExamColour ? '切回純淨考場閱讀' : '顯示結構色標'}</button>
             <button data-ap-copy="1">複製考場版</button>
           </div>
@@ -248,6 +281,11 @@
     }
     if (d.apOpt !== undefined) {
       apOptIdx = Number(d.apOpt) || 0;
+      if (typeof render === 'function') render();
+      return;
+    }
+    if (d.apP1split) {
+      apP1Split = !apP1Split;
       if (typeof render === 'function') render();
       return;
     }
